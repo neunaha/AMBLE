@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+*.tsbuildinfo
+
+# Turborepo
+.turbo/
+
+# Environment & secrets
+.env
+.env.*
+.amble/config.yaml
+.amble/usage.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Test & coverage
+coverage/
+
+# Logs
+*.log
+.amble/debug.log
+
+# Claude Code
+.claude
+
+# Project docs (kept locally, not in repo)
+early-documentation/
+CLAUDE.md
