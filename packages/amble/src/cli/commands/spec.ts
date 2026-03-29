@@ -10,6 +10,12 @@ import { join } from "node:path";
 import { readFileSync, existsSync } from "node:fs";
 import { generateSpec } from "../../core/generate/generator.js";
 import { extractFeaturesFromText } from "../../core/generate/file-extractor.js";
+import {
+  runWithRetry,
+  detectConsecutiveFailures,
+  estimateBatchCost,
+  type BatchResult,
+} from "../../core/generate/batch-resilience.js";
 import { createGateway } from "../../core/llm/gateway.js";
 import { loadConfig } from "../../core/config/loader.js";
 import { writeSpecFiles } from "../../storage/file-writer.js";
@@ -343,6 +349,16 @@ async function handleFileGeneration(
     console.log(`    ${i + 1}. ${f.name} — ${f.intent}`);
   }
 
+  // Mitigation 5: Batch cost estimation — warn before starting
+  if (!useOffline) {
+    const costEstimate = estimateBatchCost(extraction.features, gateway, options.budget);
+    console.log(`\n  Estimated cost: $${costEstimate.totalEstimatedCostUsd.toFixed(4)} (~$${costEstimate.perFeatureCostUsd.toFixed(4)}/feature)`);
+
+    if (costEstimate.exceedsBudget) {
+      console.log(`  ⚠ Estimated cost exceeds budget ($${costEstimate.budgetLimit?.toFixed(2)})`);
+    }
+  }
+
   // Confirm with user if interactive
   if (process.stdin.isTTY) {
     try {
@@ -362,42 +378,109 @@ async function handleFileGeneration(
 
   console.log();
 
-  // Generate each feature
+  // Generate each feature with resilience
   let successCount = 0;
   let failCount = 0;
+  let fallbackCount = 0;
+  const batchResults: BatchResult[] = [];
+  const failedFeatures: Array<{ name: string; error: string }> = [];
+  let switchedToOffline = false;
 
   for (const feature of extraction.features) {
+    // Mitigation 3: Consecutive failure detection — switch remaining to offline
+    if (!switchedToOffline && detectConsecutiveFailures(batchResults, 3)) {
+      console.log(`\n  ⚠ 3 consecutive failures detected. Switching remaining features to offline templates.\n`);
+      switchedToOffline = true;
+    }
+
+    const currentOffline = useOffline || switchedToOffline;
+
     const ctx: GenerationContext = {
       userIntent: feature.intent,
       featureName: feature.name,
     };
 
-    const result = await generateSpec(ctx, gateway, {
-      offline: useOffline,
-      dryRun: options.dryRun,
-      budget: options.budget,
-    });
+    // Mitigation 1 & 2: Retry with exponential backoff
+    const retryResult = await runWithRetry(
+      async () => {
+        const r = await generateSpec(ctx, gateway, {
+          offline: currentOffline,
+          dryRun: options.dryRun,
+          budget: options.budget,
+        });
+        if (!r.success) throw new Error(r.error);
+        return r;
+      },
+      currentOffline ? 0 : 2,  // No retries for offline mode
+      2000,
+    );
 
-    if (!result.success) {
-      console.log(`  ✗ ${feature.name} — ${result.error}`);
+    let result = retryResult.success ? retryResult.value : null;
+
+    // Mitigation 4: Fallback to offline template if retries exhausted
+    if (!result && !currentOffline) {
+      console.log(`    Retries exhausted for ${feature.name}. Generating offline template...`);
+      const fallbackResult = await generateSpec(ctx, gateway, {
+        offline: true,
+        dryRun: options.dryRun,
+      });
+      if (fallbackResult.success) {
+        result = fallbackResult;
+        fallbackCount++;
+      }
+    }
+
+    if (!result) {
+      const errorMsg = !retryResult.success ? retryResult.error : "Unknown error";
+      console.log(`  ✗ ${feature.name} — ${errorMsg} (${retryResult.attempts} attempt(s))`);
       failCount++;
+      failedFeatures.push({ name: feature.name, error: errorMsg });
+      batchResults.push({ featureName: feature.name, success: false, error: errorMsg });
       continue;
     }
 
-    writeSpecFiles(specsDir, feature.name, {
-      gherkinSource: result.gherkinSource,
-      contractYaml: generateContractYaml(result),
-      fragment: createFragment(
-        feature.name,
-        [...[result.feature], ...result.scenarios, ...result.steps, ...result.entities, ...result.constraints, ...result.interfaces],
-        [...result.edges],
-      ),
-    });
+    // Write files
+    try {
+      writeSpecFiles(specsDir, feature.name, {
+        gherkinSource: result.gherkinSource,
+        contractYaml: generateContractYaml(result),
+        fragment: createFragment(
+          feature.name,
+          [...[result.feature], ...result.scenarios, ...result.steps, ...result.entities, ...result.constraints, ...result.interfaces],
+          [...result.edges],
+        ),
+      });
+    } catch (writeError) {
+      // Mitigation: File write error doesn't crash the batch
+      const msg = writeError instanceof Error ? writeError.message : "Write error";
+      console.log(`  ✗ ${feature.name} — file write failed: ${msg}`);
+      failCount++;
+      failedFeatures.push({ name: feature.name, error: `Write: ${msg}` });
+      batchResults.push({ featureName: feature.name, success: false, error: msg });
+      continue;
+    }
 
-    console.log(`  ✓ ${feature.name} (${result.scenarios.length} scenarios, ${result.steps.length} steps, ${result.edges.length} edges)`);
+    const modeLabel = (currentOffline || fallbackCount > 0) && result.gherkinSource.includes("OFFLINE MODE")
+      ? " [offline template]"
+      : "";
+    console.log(`  ✓ ${feature.name} (${result.scenarios.length} scenarios, ${result.steps.length} steps, ${result.edges.length} edges)${modeLabel}`);
     successCount++;
+    batchResults.push({ featureName: feature.name, success: true, fallbackUsed: currentOffline || fallbackCount > 0 });
   }
 
-  console.log(`\n  Done: ${successCount} generated, ${failCount} failed.`);
-  console.log(`  Run 'amble spec list' to see all features.\n`);
+  // Batch summary
+  console.log(`\n  ── Batch Summary ──`);
+  console.log(`  ✓ Generated: ${successCount}`);
+  if (fallbackCount > 0) console.log(`  ⚠ Offline fallbacks: ${fallbackCount}`);
+  if (failCount > 0) {
+    console.log(`  ✗ Failed: ${failCount}`);
+    for (const f of failedFeatures) {
+      console.log(`    - ${f.name}: ${f.error}`);
+    }
+    console.log(`\n  To retry failed features:`);
+    for (const f of failedFeatures) {
+      console.log(`    amble spec generate --intent "${f.name}" --name ${f.name}`);
+    }
+  }
+  console.log(`\n  Run 'amble spec list' to see all features.\n`);
 }
