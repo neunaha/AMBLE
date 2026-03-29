@@ -37,3 +37,4 @@ coverage/
 # Project docs (kept locally, not in repo)
 early-documentation/
 CLAUDE.md
+uat/
