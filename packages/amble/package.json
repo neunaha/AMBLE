@@ -1,0 +1,40 @@
+{
+  "name": "amble",
+  "version": "0.1.0",
+  "description": "AMBLE: Agent-Model-Based Lifecycle Engineering — specification-first SDLC for AI-assisted development",
+  "type": "module",
+  "bin": {
+    "amble": "./dist/cli/index.js"
+  },
+  "main": "./dist/core/index.js",
+  "types": "./dist/core/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/core/index.js",
+      "types": "./dist/core/index.d.ts"
+    },
+    "./cli": {
+      "import": "./dist/cli/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "sdlc",
+    "bdd",
+    "gherkin",
+    "specification",
+    "ai-coding",
+    "ai-agents",
+    "developer-tools"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "vitest": "^3.0.0"
+  }
+}
