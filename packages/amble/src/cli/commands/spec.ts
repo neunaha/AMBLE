@@ -186,14 +186,14 @@ export function registerSpecCommands(program: Command): void {
         return;
       }
 
-      // --- Step 5: Write files ---
+      // --- Step 5: Write files (with real edges and all node types) ---
       writeSpecFiles(specsDir, featureName, {
         gherkinSource: result.gherkinSource,
         contractYaml: generateContractYaml(result),
         fragment: createFragment(
           featureName,
-          [result.feature, ...result.scenarios, ...result.steps, ...result.entities],
-          [],
+          [...[result.feature], ...result.scenarios, ...result.steps, ...result.entities, ...result.constraints, ...result.interfaces],
+          [...result.edges],
         ),
       });
 
@@ -389,12 +389,12 @@ async function handleFileGeneration(
       contractYaml: generateContractYaml(result),
       fragment: createFragment(
         feature.name,
-        [result.feature, ...result.scenarios, ...result.steps, ...result.entities],
-        [],
+        [...[result.feature], ...result.scenarios, ...result.steps, ...result.entities, ...result.constraints, ...result.interfaces],
+        [...result.edges],
       ),
     });
 
-    console.log(`  ✓ ${feature.name} (${result.scenarios.length} scenarios, ${result.steps.length} steps)`);
+    console.log(`  ✓ ${feature.name} (${result.scenarios.length} scenarios, ${result.steps.length} steps, ${result.edges.length} edges)`);
     successCount++;
   }
 

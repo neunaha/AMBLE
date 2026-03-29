@@ -12,9 +12,15 @@ import type {
   ScenarioNode,
   StepNode,
   EntityNode,
+  ConstraintNode,
+  InterfaceNode,
+  GraphEdge,
 } from "../interfaces/index.js";
 import { parseGherkin } from "../../parser/gherkin-parser.js";
 import { extractEntities } from "../../parser/entity-extractor.js";
+import { buildIntraFeatureEdges } from "../../parser/edge-builder.js";
+import { extractConstraints } from "../../parser/constraint-extractor.js";
+import { extractInterfaces } from "../../parser/interface-extractor.js";
 import { buildPrompt } from "./prompts.js";
 
 export interface GenerateSuccess {
@@ -23,6 +29,9 @@ export interface GenerateSuccess {
   readonly scenarios: readonly ScenarioNode[];
   readonly steps: readonly StepNode[];
   readonly entities: readonly EntityNode[];
+  readonly constraints: readonly ConstraintNode[];
+  readonly interfaces: readonly InterfaceNode[];
+  readonly edges: readonly GraphEdge[];
   readonly gherkinSource: string;
 }
 
@@ -56,6 +65,14 @@ export async function generateSpec(
     }
 
     const entities = extractEntities(parseResult.steps);
+    const constraints = extractConstraints(parseResult.steps);
+    const interfaces = extractInterfaces(parseResult.steps);
+    const edges = buildIntraFeatureEdges(
+      parseResult.feature,
+      parseResult.scenarios,
+      parseResult.steps,
+      entities,
+    );
 
     return {
       success: true,
@@ -63,6 +80,9 @@ export async function generateSpec(
       scenarios: parseResult.scenarios,
       steps: parseResult.steps,
       entities,
+      constraints,
+      interfaces,
+      edges,
       gherkinSource,
     };
   } catch (error) {

@@ -12,13 +12,15 @@ export type NodeType =
   | "interface";
 
 export type EdgeType =
-  | "DEPENDS_ON"
-  | "SHARES_STATE_WITH"
-  | "CONTRADICTS"
-  | "REFINES"
-  | "TRIGGERS"
-  | "TESTS"
-  | "TRACES_TO";
+  | "CONTAINS"          // Feature→Scenario, Scenario→Step (structural)
+  | "REFERENCES"        // Step→Entity, Step→Interface, Step→Constraint
+  | "DEPENDS_ON"        // Scenario A requires Scenario B
+  | "SHARES_STATE_WITH" // Two scenarios modify same entity
+  | "CONTRADICTS"       // Conflicting constraints on shared entity
+  | "REFINES"           // Detailed scenario refines higher-level one
+  | "TRIGGERS"          // One behavior triggers another
+  | "TESTS"             // Scenario links to code
+  | "TRACES_TO";        // Full traceability: intent→feature→scenario→code
 
 export interface FeatureNode {
   readonly id: string;
