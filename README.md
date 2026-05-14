@@ -101,6 +101,7 @@ Open Claude Code in any project. The AMBLE MCP tools (`get_specs_for_module`, `g
 
 ## Your first AMBLE workflow
 
+**From a terminal:**
 ```bash
 cd ~/your-project          # any TypeScript / JavaScript / Python project
 amble init                 # creates specs/ + minimal config
@@ -109,6 +110,17 @@ amble graph rebuild        # builds the typed spec graph
 amble classify             # assigns risk tier per feature (Critical / Important / Standard / Routine)
 amble spec validate        # SNF quality grade A-F + actionable suggestions
 ```
+
+**From inside Claude Code** (after install, restart Claude Code once to pick up the commands):
+
+| Slash command | Equivalent CLI |
+|---|---|
+| `/amble` | bootstrap: `init` + `spec infer .` + `graph rebuild` in one step |
+| `/amble-init` | `amble init` |
+| `/amble-infer` | `amble spec infer .` |
+| `/amble-graph` | `amble graph rebuild` |
+
+The installer copies these into `~/.claude/commands/` so they work in any project automatically.
 
 After ~10 minutes you have specs for a codebase that had none. Then open the project in Claude Code:
 
