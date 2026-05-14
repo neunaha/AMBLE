@@ -136,18 +136,35 @@ PYEOF
   fi
 fi
 
-# ─── 5. Final report ───────────────────────────────────────────────────────
+# ─── 5. Install Claude Code slash commands ─────────────────────────────────
+# Copy /amble, /amble-init, /amble-infer, /amble-graph into ~/.claude/commands/
+# so they show up as slash commands in any Claude Code session. Overwrites only
+# the amble*.md files — leaves all other user-defined commands untouched.
+SLASH_CMD_SRC="$REPO_ROOT/scripts/claude-commands"
+SLASH_CMD_DST="$HOME/.claude/commands"
+
+if [ -d "$SLASH_CMD_SRC" ]; then
+  echo "→ Installing /amble slash commands to $SLASH_CMD_DST..."
+  mkdir -p "$SLASH_CMD_DST"
+  for cmd in "$SLASH_CMD_SRC"/amble*.md; do
+    [ -f "$cmd" ] || continue
+    cp "$cmd" "$SLASH_CMD_DST/"
+  done
+fi
+
+# ─── 6. Final report ───────────────────────────────────────────────────────
 echo ""
 echo "╔══════════════════════════════════════════════╗"
 echo "║  ✓ AMBLE installed                           ║"
 echo "╚══════════════════════════════════════════════╝"
 echo ""
-echo "  Repo:    $REPO_ROOT"
-echo "  CLI:     $(command -v amble 2>/dev/null || echo '(restart shell)')"
-[ -z "$SKIP_MCP" ] && [ -n "$BACKUP" ] && echo "  MCP:     registered in ~/.claude.json"
-[ -z "$SKIP_MCP" ] && [ -n "$BACKUP" ] && echo "  Backup:  $BACKUP"
+echo "  Repo:     $REPO_ROOT"
+echo "  CLI:      $(command -v amble 2>/dev/null || echo '(restart shell)')"
+[ -z "$SKIP_MCP" ] && [ -n "$BACKUP" ] && echo "  MCP:      registered in ~/.claude.json"
+[ -z "$SKIP_MCP" ] && [ -n "$BACKUP" ] && echo "  Backup:   $BACKUP"
+[ -d "$SLASH_CMD_DST" ] && echo "  Commands: /amble, /amble-init, /amble-infer, /amble-graph"
 echo ""
-echo "Next steps:"
+echo "Next steps (from the terminal):"
 echo ""
 echo "  cd ~/your-project"
 echo "  amble init                # Initialize specs/ directory"
@@ -156,5 +173,9 @@ echo "  amble graph rebuild       # Build the spec graph"
 echo "  amble classify            # Risk-tier each feature"
 echo "  amble spec validate       # SNF grade A-F per feature"
 echo ""
-echo "Then restart Claude Code to load the AMBLE MCP tools."
+echo "Or in Claude Code, restart and use the slash commands:"
+echo "  /amble        Bootstrap everything in one go (init + infer + graph)"
+echo "  /amble-init   Just init"
+echo "  /amble-infer  Just spec infer"
+echo "  /amble-graph  Just graph rebuild"
 echo ""
