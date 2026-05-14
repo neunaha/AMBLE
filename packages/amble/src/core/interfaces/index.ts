@@ -50,3 +50,12 @@ export type {
   Plugin,
   PluginRegistry,
 } from "./plugin-registry.js";
+
+// SpecGraph query API (core/graph/ implements; core/saci/ + core/snf/ consume)
+export type {
+  GraphQueryResult,
+  ImpactResult,
+  ContradictionResult,
+  SpecGraph,
+  SpecGraphBuilder,
+} from "./spec-graph.js";

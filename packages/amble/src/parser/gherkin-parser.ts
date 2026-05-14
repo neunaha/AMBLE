@@ -3,8 +3,9 @@
  * Leaf module: zero internal dependencies. Consumed by generate/ and graph/.
  */
 
+import { randomUUID } from "node:crypto";
 import * as Gherkin from "@cucumber/gherkin";
-import { GherkinClassicTokenMatcher, GherkinInMarkdownTokenMatcher } from "@cucumber/gherkin";
+import { GherkinClassicTokenMatcher } from "@cucumber/gherkin";
 import * as Messages from "@cucumber/messages";
 import type { FeatureNode, ScenarioNode, StepNode } from "../core/interfaces/index.js";
 
@@ -23,15 +24,12 @@ export interface ParseError {
 
 export type ParseResult = ParseSuccess | ParseError;
 
-let idCounter = 0;
 function nextId(prefix: string): string {
-  idCounter++;
-  return `${prefix}-${idCounter.toString().padStart(4, "0")}`;
+  return `${prefix}-${randomUUID()}`;
 }
 
-export function resetIdCounter(): void {
-  idCounter = 0;
-}
+// Kept for backwards compatibility — no longer needed with UUID-based IDs
+export function resetIdCounter(): void {}
 
 export function parseGherkin(source: string): ParseResult {
   if (!source.trim()) {

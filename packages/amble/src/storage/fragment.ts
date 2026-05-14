@@ -1,6 +1,6 @@
 /**
  * Fragment creator — builds fragment.json with schema_version.
- * Basic for Phase 1. Phase 2 adds cross-feature edges and index.
+ * Includes cross_refs field for Phase 2 cross-feature edge storage.
  */
 
 import type { SpecNode, GraphEdge, SpecFragment } from "../core/interfaces/index.js";
@@ -9,6 +9,8 @@ export function createFragment(
   featureName: string,
   nodes: readonly SpecNode[],
   edges: readonly GraphEdge[],
+  crossRefs?: readonly GraphEdge[],
+  gherkinSource?: string,
 ): SpecFragment {
   return {
     schema_version: 1,
@@ -16,5 +18,7 @@ export function createFragment(
     feature: featureName,
     nodes,
     edges,
+    cross_refs: crossRefs ?? [],
+    ...(gherkinSource !== undefined ? { gherkinSource } : {}),
   };
 }

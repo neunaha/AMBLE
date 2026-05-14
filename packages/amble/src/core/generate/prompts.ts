@@ -56,6 +56,19 @@ export function buildPrompt(ctx: GenerationContext): readonly LLMMessage[] {
     }
   }
 
+  if (ctx.existingGraph && ctx.existingGraph.length > 0) {
+    userContent += "\n\nExisting specification graph (generate specs consistent with these):";
+    for (const fragment of ctx.existingGraph) {
+      userContent += `\n- Feature: ${fragment.feature}`;
+      const entityNames = fragment.nodes
+        .filter((n) => n.type === "entity")
+        .map((n) => (n as { name: string }).name);
+      if (entityNames.length > 0) {
+        userContent += ` (entities: ${entityNames.slice(0, 5).join(", ")})`;
+      }
+    }
+  }
+
   messages.push({ role: "user", content: userContent });
 
   return messages;

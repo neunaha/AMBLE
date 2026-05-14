@@ -30,6 +30,10 @@ coverage/
 # Logs
 *.log
 .amble/debug.log
+**/.amble/audit.jsonl
+
+# Generated outputs (project-level, not repo-level)
+observability.amble.yaml
 
 # Claude Code
 .claude
@@ -38,3 +42,6 @@ coverage/
 early-documentation/
 CLAUDE.md
 uat/
+.claws/
+.mcp.json
+.claws-bin/

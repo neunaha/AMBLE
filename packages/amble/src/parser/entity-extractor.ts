@@ -3,17 +3,15 @@
  * Uses pattern matching on step text to identify domain objects.
  */
 
+import { randomUUID } from "node:crypto";
 import type { StepNode, EntityNode } from "../core/interfaces/index.js";
 
-let entityCounter = 0;
 function nextEntityId(): string {
-  entityCounter++;
-  return `ent-${entityCounter.toString().padStart(4, "0")}`;
+  return `ent-${randomUUID()}`;
 }
 
-export function resetEntityCounter(): void {
-  entityCounter = 0;
-}
+// Kept for backwards compatibility — no longer needed with UUID-based IDs
+export function resetEntityCounter(): void {}
 
 /**
  * Common domain entity patterns in BDD steps.

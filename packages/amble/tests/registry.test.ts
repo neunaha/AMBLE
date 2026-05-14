@@ -134,4 +134,48 @@ describe("project registry", () => {
     registry.register("app2", "/path");
     expect(registry.get("app2")).toBeDefined();
   });
+
+  // --- Rename ---
+
+  it("renames a project", () => {
+    registry.register("old-name", "/path/to/app");
+    registry.rename("old-name", "new-name");
+    expect(registry.get("old-name")).toBeUndefined();
+    expect(registry.get("new-name")).toBeDefined();
+    expect(registry.get("new-name")?.path).toBe("/path/to/app");
+  });
+
+  it("rename preserves created timestamp", () => {
+    registry.register("original", "/path");
+    const created = registry.get("original")?.created;
+    registry.rename("original", "renamed");
+    expect(registry.get("renamed")?.created).toBe(created);
+  });
+
+  it("rename throws for nonexistent source", () => {
+    expect(() => registry.rename("nonexistent", "new-name")).toThrow("not found");
+  });
+
+  it("rename throws if target name already exists", () => {
+    registry.register("project-a", "/path-a");
+    registry.register("project-b", "/path-b");
+    expect(() => registry.rename("project-a", "project-b")).toThrow("already exists");
+  });
+
+  it("rename validates new name format", () => {
+    registry.register("valid-name", "/path");
+    expect(() => registry.rename("valid-name", "INVALID NAME!")).toThrow();
+  });
+
+  // --- Update path ---
+
+  it("updates project path", () => {
+    registry.register("my-app", "/old/path");
+    registry.updatePath("my-app", "/new/path");
+    expect(registry.get("my-app")?.path).toBe("/new/path");
+  });
+
+  it("updatePath throws for nonexistent project", () => {
+    expect(() => registry.updatePath("nonexistent", "/path")).toThrow("not found");
+  });
 });

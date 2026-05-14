@@ -445,6 +445,175 @@ function generateReport(): string {
 
 // --- Interactive REPL ---
 
+// --- Fragment Inspection ---
+
+interface FragmentSummary {
+  feature: string;
+  nodeCount: number;
+  edgeCount: number;
+  crossRefCount: number;
+  nodeTypes: Record<string, number>;
+  edgeTypes: Record<string, number>;
+}
+
+function loadFragmentSummary(featureDir: string): FragmentSummary | null {
+  const fragPath = join(featureDir, ".amble", "fragment.json");
+  if (!existsSync(fragPath)) return null;
+
+  try {
+    const data = JSON.parse(readFileSync(fragPath, "utf-8")) as {
+      feature: string;
+      nodes: Array<{ type: string }>;
+      edges: Array<{ type: string }>;
+      cross_refs?: Array<{ type: string }>;
+    };
+
+    const nodeTypes: Record<string, number> = {};
+    for (const n of data.nodes) {
+      nodeTypes[n.type] = (nodeTypes[n.type] ?? 0) + 1;
+    }
+
+    const edgeTypes: Record<string, number> = {};
+    for (const e of data.edges) {
+      edgeTypes[e.type] = (edgeTypes[e.type] ?? 0) + 1;
+    }
+
+    return {
+      feature: data.feature,
+      nodeCount: data.nodes.length,
+      edgeCount: data.edges.length,
+      crossRefCount: data.cross_refs?.length ?? 0,
+      nodeTypes,
+      edgeTypes,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function showAllFragmentSummaries(): void {
+  const specsDir = join(testProjectDir, "specs");
+  if (!existsSync(specsDir)) {
+    console.log("  No specs directory found.\n");
+    return;
+  }
+
+  const features = readdirSync(specsDir)
+    .filter((f) => !f.startsWith(".") && statSync(join(specsDir, f)).isDirectory());
+
+  if (features.length === 0) {
+    console.log("  No features found.\n");
+    return;
+  }
+
+  console.log(`  ┌─────────────────────────────────────────────────────┐`);
+  console.log(`  │  Fragment Summary (${features.length} features)${" ".repeat(Math.max(0, 27 - features.length.toString().length))}│`);
+  console.log(`  ├─────────────────────────────────────────────────────┤`);
+
+  let totalNodes = 0;
+  let totalEdges = 0;
+  const allEdgeTypes: Record<string, number> = {};
+  const allNodeTypes: Record<string, number> = {};
+
+  for (const f of features) {
+    const summary = loadFragmentSummary(join(specsDir, f));
+    if (!summary) {
+      console.log(`  │  ${f.padEnd(35)} ⚠ no fragment   │`);
+      continue;
+    }
+
+    totalNodes += summary.nodeCount;
+    totalEdges += summary.edgeCount;
+    for (const [k, v] of Object.entries(summary.nodeTypes)) allNodeTypes[k] = (allNodeTypes[k] ?? 0) + v;
+    for (const [k, v] of Object.entries(summary.edgeTypes)) allEdgeTypes[k] = (allEdgeTypes[k] ?? 0) + v;
+
+    const nodeStr = `${summary.nodeCount}n`;
+    const edgeStr = `${summary.edgeCount}e`;
+    const crStr = summary.crossRefCount > 0 ? ` ${summary.crossRefCount}cr` : "";
+    console.log(`  │  ${f.padEnd(30)} ${nodeStr.padStart(4)} ${edgeStr.padStart(4)}${crStr.padStart(5)} │`);
+  }
+
+  console.log(`  ├─────────────────────────────────────────────────────┤`);
+  console.log(`  │  TOTAL: ${totalNodes} nodes, ${totalEdges} edges${" ".repeat(Math.max(0, 30 - totalNodes.toString().length - totalEdges.toString().length))}│`);
+  console.log(`  │  Node types: ${Object.entries(allNodeTypes).map(([k, v]) => `${k}(${v})`).join(", ").slice(0, 38).padEnd(38)}│`);
+  console.log(`  │  Edge types: ${Object.entries(allEdgeTypes).map(([k, v]) => `${k}(${v})`).join(", ").slice(0, 38).padEnd(38)}│`);
+  console.log(`  └─────────────────────────────────────────────────────┘`);
+  console.log();
+}
+
+function showFragmentDetail(featureName: string): void {
+  const featureDir = join(testProjectDir, "specs", featureName);
+  if (!existsSync(featureDir)) {
+    console.log(`  Feature "${featureName}" not found.\n`);
+    const specsDir = join(testProjectDir, "specs");
+    if (existsSync(specsDir)) {
+      const available = readdirSync(specsDir).filter((f) => !f.startsWith("."));
+      if (available.length > 0) console.log(`  Available: ${available.join(", ")}\n`);
+    }
+    return;
+  }
+
+  const fragPath = join(featureDir, ".amble", "fragment.json");
+  if (!existsSync(fragPath)) {
+    console.log(`  No fragment.json for "${featureName}".\n`);
+    return;
+  }
+
+  try {
+    const data = JSON.parse(readFileSync(fragPath, "utf-8")) as {
+      schema_version: number;
+      amble_version: string;
+      feature: string;
+      nodes: Array<{ id: string; type: string; name?: string; keyword?: string; text?: string; rule?: string }>;
+      edges: Array<{ id: string; type: string; source: string; target: string; metadata?: Record<string, unknown> }>;
+      cross_refs?: Array<{ type: string }>;
+    };
+
+    console.log(`\n  ── Fragment: ${data.feature} ──`);
+    console.log(`  Schema: v${data.schema_version} | AMBLE: ${data.amble_version}`);
+    console.log(`  Nodes: ${data.nodes.length} | Edges: ${data.edges.length} | Cross-refs: ${data.cross_refs?.length ?? 0}\n`);
+
+    // Node summary by type
+    const nodeTypes: Record<string, Array<{ id: string; label: string }>> = {};
+    for (const n of data.nodes) {
+      const label = n.name ?? n.text?.slice(0, 50) ?? n.rule?.slice(0, 50) ?? n.id;
+      if (!nodeTypes[n.type]) nodeTypes[n.type] = [];
+      nodeTypes[n.type]!.push({ id: n.id, label });
+    }
+
+    for (const [type, nodes] of Object.entries(nodeTypes)) {
+      console.log(`  ${type} (${nodes.length}):`);
+      for (const n of nodes.slice(0, 5)) {
+        console.log(`    ${n.id}: ${n.label}`);
+      }
+      if (nodes.length > 5) console.log(`    ... and ${nodes.length - 5} more`);
+      console.log();
+    }
+
+    // Edge summary by type
+    const edgeTypes: Record<string, number> = {};
+    for (const e of data.edges) {
+      edgeTypes[e.type] = (edgeTypes[e.type] ?? 0) + 1;
+    }
+
+    console.log(`  Edges:`);
+    for (const [type, count] of Object.entries(edgeTypes)) {
+      console.log(`    ${type}: ${count}`);
+    }
+
+    // Show sample edges
+    console.log(`\n  Sample edges (first 5):`);
+    for (const e of data.edges.slice(0, 5)) {
+      const meta = e.metadata ? ` [${JSON.stringify(e.metadata)}]` : "";
+      console.log(`    ${e.source} → ${e.target} (${e.type})${meta}`);
+    }
+
+    console.log();
+  } catch (err) {
+    console.log(`  Error reading fragment: ${err instanceof Error ? err.message : "unknown"}\n`);
+  }
+}
+
 async function main() {
   mkdirSync(LOG_DIR, { recursive: true });
 
@@ -464,6 +633,13 @@ async function main() {
 ║    amble spec list                                       ║
 ║    amble spec show <feature>                             ║
 ║                                                          ║
+║    amble project list / info / rename / remove           ║
+║                                                          ║
+║  Inspection:                                             ║
+║    fragments    — show all fragment summaries             ║
+║    inspect <feature> — detailed fragment view             ║
+║                                                          ║
+║  Meta:                                                   ║
 ║    shell <cmd>  — run any shell command                  ║
 ║    reset        — clear test project                     ║
 ║    exit         — auto-evaluate and generate report      ║
@@ -529,9 +705,26 @@ async function main() {
       return;
     }
 
+    // --- UAT inspection commands ---
+
+    if (input === "inspect" || input === "fragments") {
+      showAllFragmentSummaries();
+      rl.prompt();
+      return;
+    }
+
+    if (input.startsWith("inspect ")) {
+      const featureName = input.slice(8).trim();
+      showFragmentDetail(featureName);
+      rl.prompt();
+      return;
+    }
+
     if (input.startsWith("amble ")) {
       const args = input.replace("amble ", "");
-      const fullArgs = `${args} --dir ${testProjectDir}`;
+      // Only add --dir for commands that accept it (init, spec). Project commands use global registry.
+      const needsDir = args.startsWith("init") || args.startsWith("spec ");
+      const fullArgs = needsDir ? `${args} --dir ${testProjectDir}` : args;
 
       entryCounter++;
 
@@ -556,6 +749,12 @@ async function main() {
           durationMs: result.durationMs,
         });
         saveLogs();
+
+        // Auto-inspect fragments after spec generate
+        if (args.includes("spec generate") && result.exitCode === 0) {
+          console.log("  ── Fragment Inspection (auto) ──\n");
+          showAllFragmentSummaries();
+        }
         console.log();
       } else {
         // Captured mode — we record output for evaluation

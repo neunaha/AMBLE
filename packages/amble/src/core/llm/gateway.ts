@@ -13,6 +13,9 @@ import type {
   LLMProvider,
 } from "../interfaces/index.js";
 import type { AmbleConfig } from "../config/schema.js";
+import { logger } from "../../utils/logger.js";
+
+const MODULE = "core/llm/gateway";
 
 interface GatewayConfig {
   readonly provider: LLMProvider;
@@ -48,6 +51,7 @@ export function createGateway(config: GatewayConfig): InternalGateway {
     ): Promise<LLMResponse> {
       // Offline mode — generate usable Gherkin template from intent
       if (options?.offline) {
+        logger.debug(MODULE, "Offline mode — returning template", { provider: config.provider });
         const userMsg = messages.find((m) => m.role === "user");
         const intent = userMsg?.content ?? "Feature description";
         return {
@@ -60,6 +64,7 @@ export function createGateway(config: GatewayConfig): InternalGateway {
       // Dry-run mode — estimate only
       if (options?.dryRun) {
         const estimate = gateway.estimateCost(messages);
+        logger.debug(MODULE, "Dry-run mode — cost estimate only", { estimatedCostUsd: estimate.estimatedCostUsd });
         return {
           content: `[dry-run] Would call ${config.provider}/${config.model}. Estimated cost: $${estimate.estimatedCostUsd.toFixed(4)}`,
           model: "dry-run",
@@ -73,18 +78,21 @@ export function createGateway(config: GatewayConfig): InternalGateway {
       // Budget enforcement
       const budgetLimit = options?.budget ?? config.budget?.maxPerSession;
       if (budgetLimit !== undefined && totalSpend >= budgetLimit) {
+        logger.warn(MODULE, "Budget exceeded", { spent: totalSpend, limit: budgetLimit });
         throw new Error(
           `Budget exceeded: spent $${totalSpend.toFixed(4)}, limit $${budgetLimit.toFixed(4)}. Use --budget to increase or --offline to skip AI.`,
         );
       }
 
       // Dispatch to provider adapter
+      logger.debug(MODULE, "LLM API call", { provider: config.provider, model: config.model, estimatedTokens: estimateTokens(messages) });
       const response = await callProvider(config, messages);
 
       // Track spend
       const cost = estimateResponseCost(config.provider, response.usage);
       totalSpend += cost;
 
+      logger.debug(MODULE, "LLM API response", { provider: config.provider, inputTokens: response.usage.inputTokens, outputTokens: response.usage.outputTokens, totalSpend });
       return response;
     },
 
@@ -178,6 +186,7 @@ async function callAnthropic(
 
   if (!resp.ok) {
     const text = await resp.text();
+    logger.error(MODULE, "LLM API error", { provider: config.provider, status: "http-error" });
     throw new Error(`Anthropic API error (${resp.status}): ${text}`);
   }
 
@@ -224,6 +233,7 @@ async function callOpenAI(
 
   if (!resp.ok) {
     const text = await resp.text();
+    logger.error(MODULE, "LLM API error", { provider: config.provider, status: "http-error" });
     throw new Error(`OpenAI API error (${resp.status}): ${text}`);
   }
 
@@ -263,6 +273,7 @@ async function callOllama(
 
   if (!resp.ok) {
     const text = await resp.text();
+    logger.error(MODULE, "LLM API error", { provider: config.provider, status: "http-error" });
     throw new Error(`Ollama API error (${resp.status}): ${text}`);
   }
 

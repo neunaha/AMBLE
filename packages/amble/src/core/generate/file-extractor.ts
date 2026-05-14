@@ -4,6 +4,7 @@
  */
 
 import type { LLMGateway, LLMMessage } from "../interfaces/index.js";
+import { slugify } from "../../utils/strings.js";
 
 export interface ExtractedFeature {
   readonly name: string;
@@ -13,6 +14,7 @@ export interface ExtractedFeature {
 export interface ExtractionSuccess {
   readonly success: true;
   readonly features: readonly ExtractedFeature[];
+  readonly truncated?: boolean;
 }
 
 export interface ExtractionError {
@@ -38,14 +40,6 @@ Rules:
 - Extract 2-10 features. Combine trivially related items. Split genuinely independent capabilities.
 - If the document is unclear, extract what you can and describe intent as precisely as possible.`;
 
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .trim()
-    .replace(/\s+/g, "-")
-    .slice(0, 40) || "unnamed-feature";
-}
 
 // Rough token estimate: ~4 chars per token
 // Anthropic limit: 200K tokens. System prompt ~500 tokens. Response ~4K tokens.
@@ -78,16 +72,10 @@ export async function extractFeaturesFromText(
   const tokenEstimate = estimateTokens(documentText);
   let textToSend = documentText;
 
+  let wasTruncated = false;
   if (tokenEstimate > 150000) {
     const { text, truncated } = truncateToFit(documentText, MAX_CHARS);
-    if (truncated) {
-      // Log the truncation for the user
-      const originalTokens = tokenEstimate;
-      const truncatedTokens = estimateTokens(text);
-      console.log(`  ⚠ Document is very large (~${originalTokens.toLocaleString()} tokens).`);
-      console.log(`    Truncated to ~${truncatedTokens.toLocaleString()} tokens to fit LLM context.`);
-      console.log(`    For best results, split into smaller documents.\n`);
-    }
+    wasTruncated = truncated;
     textToSend = text;
   }
 
@@ -125,7 +113,7 @@ export async function extractFeaturesFromText(
         typeof f.name === "string" && typeof f.intent === "string" && f.intent.trim().length > 0,
       )
       .map((f) => ({
-        name: /^[a-z][a-z0-9-]*$/.test(f.name) ? f.name : slugify(f.name),
+        name: /^[a-z][a-z0-9-]*$/.test(f.name) ? f.name : slugify(f.name) || "unnamed-feature",
         intent: f.intent.trim(),
       }));
 
@@ -133,7 +121,7 @@ export async function extractFeaturesFromText(
       return { success: false, error: "No valid features after parsing" };
     }
 
-    return { success: true, features };
+    return { success: true, features, truncated: wasTruncated || undefined };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown extraction error";
     return { success: false, error: message };

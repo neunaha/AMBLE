@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { SpecFragment } from "../core/interfaces/index.js";
+import { getBaseName } from "../utils/strings.js";
 
 export interface SpecFiles {
   readonly gherkinSource: string;
@@ -50,6 +51,20 @@ export function writeSpecFiles(
   );
 }
 
+export function writeFragment(
+  specsDir: string,
+  featureName: string,
+  fragment: SpecFragment,
+): void {
+  const ambleDir = join(specsDir, featureName, ".amble");
+  mkdirSync(ambleDir, { recursive: true });
+  writeFileSync(
+    join(ambleDir, "fragment.json"),
+    JSON.stringify(fragment, null, 2),
+    "utf-8",
+  );
+}
+
 export function readFeatureList(specsDir: string): readonly string[] {
   if (!existsSync(specsDir)) return [];
 
@@ -76,8 +91,3 @@ export function readFeature(specsDir: string, featureName: string): string {
   return readFileSync(join(featureDir, files[0] as string), "utf-8");
 }
 
-function getBaseName(featureName: string): string {
-  // "auth-login" → "login", "payment-checkout" → "checkout"
-  const parts = featureName.split("-");
-  return parts[parts.length - 1] ?? featureName;
-}

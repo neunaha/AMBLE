@@ -3,34 +3,47 @@
  *
  * Assumes `amble init` already configured everything (provider, API key).
  * If API key is missing, tells user to re-run init — doesn't try to fix it here.
+ *
+ * Phase 3 additions:
+ *   - After a successful write, classify the feature and persist to classifications.json
+ *   - After a successful write, run SNF checks and surface violations as warnings
+ *   Both are non-blocking for "warning" severity; definitive "error" violations
+ *   are shown but do not roll back an already-committed write (they guide iteration).
  */
 
 import type { Command } from "commander";
 import { join } from "node:path";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { generateSpec } from "../../core/generate/generator.js";
 import { extractFeaturesFromText } from "../../core/generate/file-extractor.js";
 import { createGateway } from "../../core/llm/gateway.js";
 import { loadConfig } from "../../core/config/loader.js";
-import { writeSpecFiles } from "../../storage/file-writer.js";
 import { readFeatureList, readFeature } from "../../storage/file-writer.js";
 import { createFragment } from "../../storage/fragment.js";
+import { createChangeSet } from "../../core/saci/change-set.js";
+import { createAtomicWriter } from "../../core/saci/atomic-writer.js";
+import { createConsistencyChecker } from "../../core/saci/consistency-checker.js";
+import { createSpecGraphBuilder } from "../../core/graph/spec-graph.js";
 import type { GenerationContext } from "../../core/interfaces/index.js";
 import type { AmbleConfig } from "../../core/config/schema.js";
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .trim()
-    .replace(/\s+/g, "-")
-    .slice(0, 40);
-}
+import { slugify, getBaseName } from "../../utils/strings.js";
+import { resolveProjectDir } from "../resolve-project.js";
+// Phase 3: governance classification + SNF quality gate
+import { classifyFragment } from "../../core/govern/classifier.js";
+import { upsertClassification } from "../../storage/classifications-writer.js";
+import { checkSNF } from "../../core/snf/checker.js";
+import { registerValidateCommand } from "./validate.js";
+import { registerSpecSyncSubcommand } from "./sync.js";
 
 export function registerSpecCommands(program: Command): void {
   const spec = program
     .command("spec")
     .description("Manage specifications");
+
+  // Register Phase 3 validate subcommand under `spec`
+  registerValidateCommand(spec);
+  // Register sync as `amble spec sync` alias
+  registerSpecSyncSubcommand(spec);
 
   // --- amble spec generate ---
   spec
@@ -40,6 +53,7 @@ export function registerSpecCommands(program: Command): void {
     .option("--name <name>", "Feature name (auto-generated from intent if omitted)")
     .option("--file <path>", "Read requirements from file, extract and generate multiple features")
     .option("--dir <path>", "Project root directory", ".")
+    .option("--project <name>", "Registered project name (alternative to --dir)")
     .option("--offline", "Skip LLM, create template for manual editing")
     .option("--dry-run", "Estimate cost without generating")
     .option("--budget <amount>", "Max spend in USD for this command", parseFloat)
@@ -48,11 +62,12 @@ export function registerSpecCommands(program: Command): void {
       name?: string;
       file?: string;
       dir: string;
+      project?: string;
       offline?: boolean;
       dryRun?: boolean;
       budget?: number;
     }) => {
-      const projectRoot = options.dir;
+      const projectRoot = resolveProjectDir(options);
       const specsDir = join(projectRoot, "specs");
       const isInteractive = process.stdin.isTTY === true;
 
@@ -186,21 +201,73 @@ export function registerSpecCommands(program: Command): void {
         return;
       }
 
-      // --- Step 5: Write files (with real edges and all node types) ---
-      writeSpecFiles(specsDir, featureName, {
-        gherkinSource: result.gherkinSource,
-        contractYaml: generateContractYaml(result),
-        fragment: createFragment(
-          featureName,
-          [...[result.feature], ...result.scenarios, ...result.steps, ...result.entities, ...result.constraints, ...result.interfaces],
-          [...result.edges],
-        ),
-      });
+      // --- Step 5: Write files via AtomicWriter (validates before writing fragment.json) ---
+      const fragment = createFragment(
+        featureName,
+        [...[result.feature], ...result.scenarios, ...result.steps, ...result.entities, ...result.constraints, ...result.interfaces],
+        [...result.edges],
+        [],
+        result.gherkinSource,
+      );
+
+      const changeSet = createChangeSet([{ featureName, fragment }]);
+      const atomicWriter = createAtomicWriter();
+      const checker = createConsistencyChecker();
+      const writeResult = await atomicWriter.write(
+        specsDir,
+        changeSet,
+        (frags) => createSpecGraphBuilder().addFragments(frags).build(),
+        checker,
+      );
+
+      if (!writeResult.success) {
+        const errors = writeResult.validationResults.filter((r) => !r.valid && r.severity === "error");
+        console.error(`\n  Validation failed:\n`);
+        for (const e of errors) {
+          console.error(`    [${e.source}] ${e.message}`);
+        }
+        process.exitCode = 1;
+        return;
+      }
+
+      // Write .feature and contract.yaml (AtomicWriter only handles fragment.json)
+      const featureDir = join(specsDir, featureName);
+      mkdirSync(featureDir, { recursive: true });
+      writeFileSync(join(featureDir, `${getBaseName(featureName)}.feature`), result.gherkinSource, "utf-8");
+      writeFileSync(join(featureDir, "contract.yaml"), generateContractYaml(result), "utf-8");
 
       console.log(`  ✓ specs/${featureName}/${getBaseName(featureName)}.feature`);
       console.log(`  ✓ specs/${featureName}/contract.yaml`);
       console.log(`  ✓ specs/${featureName}/.amble/fragment.json`);
       console.log(`\n  ${result.scenarios.length} scenarios, ${result.steps.length} steps, ${result.entities.length} entities extracted.`);
+
+      // --- Phase 3: Governance classification ---
+      const classification = classifyFragment(fragment);
+      upsertClassification(specsDir, featureName, classification);
+      const tierEmoji = { Critical: "🔴", Important: "🟡", Standard: "🟢", Routine: "⚪" }[classification.tier] ?? "•";
+      console.log(`\n  ${tierEmoji} Risk tier: ${classification.tier} (confidence: ${Math.round(classification.confidence * 100)}%)`);
+      if (classification.reasons.length > 0) {
+        console.log(`     Reasons: ${classification.reasons.slice(0, 2).join(", ")}`);
+      }
+
+      // --- Phase 3: SNF quality check ---
+      const snfResult = checkSNF(fragment);
+      if (snfResult.violations.length > 0) {
+        const errors = snfResult.violations.filter((v) => v.definitive && (v.type === "1SNF" || v.type === "BCSF"));
+        const warnings = snfResult.violations.filter((v) => !errors.includes(v));
+        if (errors.length > 0) {
+          console.log(`\n  ⚠ SNF Issues (${errors.length} error${errors.length > 1 ? "s" : ""}, ${warnings.length} warning${warnings.length !== 1 ? "s" : ""}):`);
+          for (const e of errors) {
+            console.log(`    [${e.type}] ${e.message}`);
+            console.log(`    → ${e.suggestion}`);
+          }
+        }
+        if (warnings.length > 0 && errors.length === 0) {
+          console.log(`\n  ℹ SNF Warnings (${warnings.length}): run 'amble spec validate --feature ${featureName}' for details.`);
+        }
+      } else {
+        console.log(`  ✓ SNF: all normal forms satisfied`);
+      }
 
       if (useOffline) {
         console.log(`\n  This is a template. Edit the .feature file to match your requirements.`);
@@ -215,8 +282,9 @@ export function registerSpecCommands(program: Command): void {
     .command("list")
     .description("List all features in the specs directory")
     .option("--dir <path>", "Project root directory", ".")
-    .action((options: { dir: string }) => {
-      const specsDir = join(options.dir, "specs");
+    .option("--project <name>", "Registered project name (alternative to --dir)")
+    .action((options: { dir: string; project?: string }) => {
+      const specsDir = join(resolveProjectDir(options), "specs");
       const features = readFeatureList(specsDir);
 
       if (features.length === 0) {
@@ -236,8 +304,9 @@ export function registerSpecCommands(program: Command): void {
     .command("show <feature>")
     .description("Display a feature's Gherkin specification")
     .option("--dir <path>", "Project root directory", ".")
-    .action((feature: string, options: { dir: string }) => {
-      const specsDir = join(options.dir, "specs");
+    .option("--project <name>", "Registered project name (alternative to --dir)")
+    .action((feature: string, options: { dir: string; project?: string }) => {
+      const specsDir = join(resolveProjectDir(options), "specs");
 
       try {
         const content = readFeature(specsDir, feature);
@@ -264,11 +333,6 @@ function generateContractYaml(result: { feature: { name: string }; scenarios: re
     "",
   ];
   return lines.join("\n");
-}
-
-function getBaseName(featureName: string): string {
-  const parts = featureName.split("-");
-  return parts[parts.length - 1] ?? featureName;
 }
 
 // --- File-based batch generation ---
@@ -331,6 +395,11 @@ async function handleFileGeneration(
 
   const extraction = await extractFeaturesFromText(fileContent, gateway);
 
+  if (extraction.success && extraction.truncated) {
+    console.warn("  ⚠ Document was very large and was truncated before extraction.");
+    console.warn("    For best results, split into smaller documents.\n");
+  }
+
   if (!extraction.success) {
     console.error(`  Error extracting features: ${extraction.error}\n`);
     process.exitCode = 1;
@@ -384,17 +453,46 @@ async function handleFileGeneration(
       continue;
     }
 
-    writeSpecFiles(specsDir, feature.name, {
-      gherkinSource: result.gherkinSource,
-      contractYaml: generateContractYaml(result),
-      fragment: createFragment(
-        feature.name,
-        [...[result.feature], ...result.scenarios, ...result.steps, ...result.entities, ...result.constraints, ...result.interfaces],
-        [...result.edges],
-      ),
-    });
+    const fragment = createFragment(
+      feature.name,
+      [...[result.feature], ...result.scenarios, ...result.steps, ...result.entities, ...result.constraints, ...result.interfaces],
+      [...result.edges],
+      [],
+      result.gherkinSource,
+    );
 
-    console.log(`  ✓ ${feature.name} (${result.scenarios.length} scenarios, ${result.steps.length} steps, ${result.edges.length} edges)`);
+    const changeSet = createChangeSet([{ featureName: feature.name, fragment }]);
+    const atomicWriter = createAtomicWriter();
+    const checker = createConsistencyChecker();
+    const writeResult = await atomicWriter.write(
+      specsDir,
+      changeSet,
+      (frags) => createSpecGraphBuilder().addFragments(frags).build(),
+      checker,
+    );
+
+    if (!writeResult.success) {
+      const errors = writeResult.validationResults.filter((r) => !r.valid && r.severity === "error");
+      const errMsg = errors.map((e) => e.message).join("; ");
+      console.log(`  ✗ ${feature.name} — validation failed: ${errMsg}`);
+      failCount++;
+      continue;
+    }
+
+    const featureDir = join(specsDir, feature.name);
+    mkdirSync(featureDir, { recursive: true });
+    writeFileSync(join(featureDir, `${getBaseName(feature.name)}.feature`), result.gherkinSource, "utf-8");
+    writeFileSync(join(featureDir, "contract.yaml"), generateContractYaml(result), "utf-8");
+
+    // Phase 3: classify and SNF-check each generated feature
+    const classification = classifyFragment(fragment);
+    upsertClassification(specsDir, feature.name, classification);
+    const snfResult = checkSNF(fragment);
+    const snfSummary = snfResult.violations.length === 0
+      ? "✓ SNF"
+      : `⚠ ${snfResult.violations.length} SNF issue(s)`;
+    const tierEmoji = { Critical: "🔴", Important: "🟡", Standard: "🟢", Routine: "⚪" }[classification.tier] ?? "•";
+    console.log(`  ✓ ${feature.name} (${result.scenarios.length} scenarios, ${result.edges.length} edges) ${tierEmoji}${classification.tier} | ${snfSummary}`);
     successCount++;
   }
 

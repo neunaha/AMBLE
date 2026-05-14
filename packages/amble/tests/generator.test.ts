@@ -134,6 +134,70 @@ describe("prompt builder", () => {
     const user = messages.find((m) => m.role === "user");
     expect(user?.content).toContain("Simple feature");
   });
+
+  it("includes existingGraph feature names when provided", () => {
+    const ctx: GenerationContext = {
+      userIntent: "New payment feature",
+      existingGraph: [
+        {
+          schema_version: 1,
+          amble_version: "0.1.0",
+          feature: "auth-login",
+          nodes: [
+            { id: "f1", type: "feature", name: "User Authentication" },
+            { id: "e1", type: "entity", name: "session token", references: ["s1"] },
+          ],
+          edges: [],
+          cross_refs: [],
+        },
+        {
+          schema_version: 1,
+          amble_version: "0.1.0",
+          feature: "user-registration",
+          nodes: [
+            { id: "f2", type: "feature", name: "User Registration" },
+          ],
+          edges: [],
+          cross_refs: [],
+        },
+      ],
+    };
+    const messages = buildPrompt(ctx);
+    const user = messages.find((m) => m.role === "user");
+    // Existing graph context should be in the prompt
+    expect(user?.content).toContain("auth-login");
+    expect(user?.content).toContain("user-registration");
+  });
+
+  it("includes key entity names from existingGraph", () => {
+    const ctx: GenerationContext = {
+      userIntent: "Checkout flow",
+      existingGraph: [
+        {
+          schema_version: 1,
+          amble_version: "0.1.0",
+          feature: "auth-login",
+          nodes: [
+            { id: "f1", type: "feature", name: "User Auth" },
+            { id: "e1", type: "entity", name: "session token", references: ["s1"] },
+            { id: "e2", type: "entity", name: "user account", references: ["s1"] },
+          ],
+          edges: [],
+          cross_refs: [],
+        },
+      ],
+    };
+    const messages = buildPrompt(ctx);
+    const user = messages.find((m) => m.role === "user");
+    expect(user?.content).toContain("session token");
+  });
+
+  it("does not add existingGraph section when existingGraph is empty", () => {
+    const ctx: GenerationContext = { userIntent: "New feature", existingGraph: [] };
+    const messages = buildPrompt(ctx);
+    const user = messages.find((m) => m.role === "user");
+    expect(user?.content).not.toContain("Existing specification graph");
+  });
 });
 
 // --- Spec Generator ---

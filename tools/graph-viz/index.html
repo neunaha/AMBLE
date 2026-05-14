@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AMBLE Spec Graph</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.28.1/cytoscape.min.js"
+  onerror="(window.__cdnErr=window.__cdnErr||[]).push('cytoscape')"></script>
+<script src="https://cdn.jsdelivr.net/npm/webcola@3.4.0/WebCola/cola.min.js"
+  onerror="(window.__cdnErr=window.__cdnErr||[]).push('webcola')"></script>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape-cola@2.5.1/cytoscape-cola.js"
+  onerror="(window.__cdnErr=window.__cdnErr||[]).push('cytoscape-cola')"></script>
+<style>
+:root{--bg:#0d1117;--panel-bg:#161b22;--border:#30363d;--bdim:#21262d;--accent:#58a6ff;--adim:#1f6feb;--text:#e6edf3;--muted:#8b949e;--th:48px;--sh:26px;--lw:256px;--rw:306px;--gth:38px}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:1.4}
+#app{display:flex;flex-direction:column;height:100vh}
+#toolbar{height:var(--th);flex-shrink:0;background:var(--panel-bg);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 12px;z-index:100}
+#main{flex:1;display:flex;overflow:hidden}
+#status-bar{height:var(--sh);flex-shrink:0;background:var(--panel-bg);border-top:1px solid var(--border);display:flex;align-items:center;gap:6px;padding:0 16px;font-size:11px;color:var(--muted);overflow:hidden}
+#left-panel{width:var(--lw);flex-shrink:0;background:var(--panel-bg);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+#left-header{padding:10px 12px 8px;border-bottom:1px solid var(--bdim);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+#left-header .stitle{font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.cnt-badge{background:var(--bdim);color:var(--muted);font-size:10px;padding:1px 6px;border-radius:10px}
+#fsearch-wrap{padding:8px 10px;flex-shrink:0}
+#fsearch{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:5px 10px;outline:none;transition:border-color .15s}
+#fsearch:focus{border-color:var(--accent)}
+#fsearch::placeholder{color:var(--muted);opacity:.6}
+#feature-list{flex:1;overflow-y:auto}
+#feature-list::-webkit-scrollbar{width:4px}
+#feature-list::-webkit-scrollbar-track{background:transparent}
+#feature-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.fcard{padding:10px 12px;border-bottom:1px solid var(--bdim);cursor:pointer;transition:background .1s;border-left:2px solid transparent}
+.fcard:hover{background:rgba(88,166,255,.04)}
+.fcard.active{background:rgba(88,166,255,.08);border-left-color:var(--accent)}
+.fc-name{font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:5px}
+.fc-badges{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:5px}
+.fc-badge{font-size:10px;padding:1px 5px;border-radius:10px;background:var(--bg);border:1px solid var(--border);color:var(--muted)}
+.fc-badge.sc{color:#3fb950;border-color:#1a7f37}
+.fc-badge.en{color:#d29922;border-color:#7d4e00}
+.fc-badge.co{color:#f78166;border-color:#6e1a13}
+.fc-tags{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:4px}
+.fc-tag{font-size:10px;padding:1px 4px;border-radius:3px;color:var(--muted);background:var(--bdim)}
+.fc-tag.critical{color:#ff7b72;background:rgba(218,54,51,.12)}
+.fc-tag.security{color:#ffa657;background:rgba(210,118,30,.12)}
+.fc-tag.performance,.fc-tag.perf{color:#58a6ff;background:rgba(31,111,235,.12)}
+.fc-tag.auth{color:#e3b341;background:rgba(187,128,9,.12)}
+.fc-tag.error{color:#f78166;background:rgba(218,54,51,.1)}
+.fc-meta{font-size:10px;color:var(--muted);opacity:.65}
+#center-panel{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+#graph-toolbar{height:var(--gth);flex-shrink:0;background:var(--panel-bg);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:4px;padding:0 10px;overflow-x:auto;overflow-y:hidden}
+#graph-toolbar::-webkit-scrollbar{height:0}
+.gtb{background:var(--bg);border:1px solid var(--border);border-radius:5px;color:var(--muted);font-size:11px;padding:3px 8px;cursor:pointer;white-space:nowrap;transition:color .1s,border-color .1s;font-family:inherit}
+.gtb:hover{color:var(--text);border-color:var(--muted)}
+.gtb.icon{padding:3px 7px;font-size:14px}
+.gt-sep{width:1px;height:18px;background:var(--border);flex-shrink:0;margin:0 4px}
+.gt-lbl{font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);flex-shrink:0;opacity:.7}
+.ntog,.etog{display:flex;align-items:center;gap:4px;padding:2px 7px;border-radius:12px;font-size:10px;cursor:pointer;user-select:none;border:1px solid var(--border);color:var(--text);white-space:nowrap;transition:opacity .15s}
+.ntog .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.etog .line{width:12px;height:2px;border-radius:1px;flex-shrink:0}
+.ntog.off,.etog.off{opacity:.3}
+#cy-wrap{flex:1;position:relative;overflow:hidden;background:var(--bg)}
+#cy{position:absolute;inset:0}
+#minimap{position:absolute;bottom:12px;right:12px;width:160px;height:110px;background:rgba(13,17,23,.88);border:1px solid var(--border);border-radius:5px;overflow:hidden;pointer-events:none}
+#minimap canvas{display:block;width:100%;height:100%}
+#graph-size-badge{position:absolute;top:10px;left:10px;background:rgba(13,17,23,.85);border:1px solid var(--border);border-radius:4px;padding:4px 10px;font-size:11px;color:var(--muted);pointer-events:none;display:none}
+#graph-size-badge.warning{border-color:#9e6a03;color:#e3b341}
+#right-panel{width:var(--rw);flex-shrink:0;background:var(--panel-bg);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+#d-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);opacity:.45}
+#d-empty .ei{font-size:32px}
+#d-empty .et{font-size:12px}
+#d-content{flex:1;overflow-y:auto;padding:14px 14px 24px}
+#d-content::-webkit-scrollbar{width:4px}
+#d-content::-webkit-scrollbar-track{background:transparent}
+#d-content::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+#d-content.hidden{display:none}
+.d-tbadge{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;border:1px solid;margin-bottom:10px}
+.d-name{font-size:15px;font-weight:600;color:var(--text);line-height:1.3;margin-bottom:8px;word-break:break-word}
+.d-phase{display:inline-flex;align-items:center;gap:5px;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:3px 8px;font-size:10px;color:var(--muted);margin-bottom:14px}
+.d-sec{margin-bottom:14px}
+.d-sec-title{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);opacity:.7;margin-bottom:6px}
+.d-fld{margin-bottom:8px}
+.d-fld-lbl{font-size:10px;color:var(--muted);margin-bottom:2px}
+.d-fld-val{font-size:12px;color:var(--text);word-break:break-word}
+.d-fld-val.mono{font-family:'SF Mono','Cascadia Code',monospace;font-size:11px;color:var(--muted)}
+.gk-block{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:10px 12px;font-family:'SF Mono','Cascadia Code','Fira Code',monospace;font-size:11px;line-height:1.65;overflow-x:auto;white-space:pre;color:var(--text);max-height:300px;overflow-y:auto;margin-bottom:10px}
+.gk-block::-webkit-scrollbar{width:4px;height:4px}
+.gk-block::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.gk-loading{color:var(--muted);font-style:italic;padding:10px 0;font-size:11px}
+.gk-kw{color:#79c0ff}.gk-sc{color:#7ee787}.gk-ti{color:var(--text);font-weight:500}
+.gk-sk{color:#d2a8ff;font-weight:500}.gk-st{color:var(--text)}.gk-tag{color:#ffa657}
+.gk-ex{color:#e3b341}.gk-tb{color:var(--muted)}.gk-cm{color:#484f58;font-style:italic}
+.gk-str{color:#a5d6ff}
+.eg{margin-bottom:8px}
+.eg-lbl{font-size:10px;font-weight:600;color:var(--muted);margin-bottom:3px;display:flex;align-items:center;gap:5px}
+.eg-lbl .ln{display:inline-block;width:14px;height:2px;border-radius:1px}
+.ei-row{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);padding:2px 0;cursor:pointer}
+.ei-row:hover{color:var(--accent)}
+.ei-row .tgt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d-actions{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.d-btn{display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--muted);font-size:12px;cursor:pointer;transition:border-color .15s,color .15s,background .15s;font-family:inherit}
+.d-btn:hover{color:var(--text);border-color:var(--muted)}
+.d-btn:disabled{opacity:.4;cursor:not-allowed}
+.d-btn.primary{border-color:var(--adim);color:var(--accent)}
+.d-btn.primary:hover{background:rgba(88,166,255,.08)}
+.d-btn.active{background:rgba(247,129,102,.1);border-color:#f78166;color:#f78166}
+#brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--text);white-space:nowrap;flex-shrink:0;padding-right:8px;border-right:1px solid var(--border);margin-right:4px}
+#brand .logo{color:var(--accent);font-size:18px;line-height:1}
+#proj-sel{background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:4px 8px;cursor:pointer;outline:none;max-width:160px;font-family:inherit}
+#proj-sel:focus{border-color:var(--accent)}
+.tb-sw{position:relative;flex:1;max-width:280px}
+#search{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;padding:5px 28px 5px 10px;outline:none;transition:border-color .15s}
+#search:focus{border-color:var(--accent)}
+#search::placeholder{color:var(--muted);opacity:.6}
+#search-x{position:absolute;right:8px;top:50%;transform:translateY(-50%);cursor:pointer;color:var(--muted);font-size:12px;line-height:1;display:none;opacity:.6}
+#search-x:hover{opacity:1}
+.tb-sp{flex:1}
+#layout-sel{background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:11px;padding:4px 8px;cursor:pointer;outline:none;font-family:inherit}
+#rebuild-btn{background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:12px;padding:5px 12px;cursor:pointer;white-space:nowrap;transition:color .15s,border-color .15s;font-family:inherit}
+#rebuild-btn:hover{color:var(--text);border-color:var(--muted)}
+#rebuild-btn:disabled{opacity:.4;cursor:not-allowed}
+.st-acc{color:var(--accent)}
+.st-sep{opacity:.4}
+#tooltip{position:fixed;z-index:9000;background:#1c2128;border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:12px;pointer-events:none;opacity:0;transition:opacity .1s;max-width:260px;box-shadow:0 6px 20px rgba(0,0,0,.6)}
+#tooltip.show{opacity:1}
+.tt-type{font-size:10px;color:var(--muted);margin-bottom:3px;text-transform:uppercase;letter-spacing:.5px}
+.tt-name{font-weight:500;line-height:1.4;word-break:break-word}
+.tt-desc{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.4}
+#ctx{position:fixed;z-index:9500;background:#1c2128;border:1px solid var(--border);border-radius:6px;padding:4px 0;min-width:190px;box-shadow:0 8px 24px rgba(0,0,0,.6);display:none}
+.ctx-item{padding:8px 16px;font-size:12px;cursor:pointer;color:var(--text);display:flex;align-items:center;gap:8px;transition:background .1s}
+.ctx-item:hover{background:rgba(255,255,255,.04)}
+.ctx-icon{opacity:.6;font-size:13px}
+.ctx-sep{height:1px;background:var(--border);margin:3px 0}
+#toasts{position:fixed;top:60px;right:16px;z-index:10000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{background:#1c2128;border:1px solid var(--border);border-radius:6px;padding:9px 14px;font-size:12px;color:var(--text);max-width:320px;pointer-events:all;animation:toast-in .2s ease;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.toast.error{border-color:#da3633}.toast.success{border-color:#238636}
+.toast.info{border-color:var(--adim)}.toast.warning{border-color:#9e6a03}
+@keyframes toast-in{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:translateX(0)}}
+#loading{position:fixed;inset:0;z-index:8000;background:rgba(13,17,23,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .3s}
+#loading.hidden{opacity:0;pointer-events:none}
+.spinner{width:36px;height:36px;border:3px solid var(--bdim);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+.ld-txt{font-size:13px;color:var(--muted)}
+.ld-sub{font-size:11px;color:var(--muted);opacity:.6;margin-top:-6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hidden{display:none!important}
+button,select,input{font-family:inherit}
+</style>
+</head>
+<body>
+<div id="loading"><div class="spinner"></div><div class="ld-txt" id="ld-txt">Loading graph…</div><div class="ld-sub" id="ld-sub"></div></div>
+<div id="toasts"></div>
+<div id="tooltip"><div class="tt-type"></div><div class="tt-name"></div><div class="tt-desc"></div></div>
+<div id="ctx">
+  <div class="ctx-item" id="ctx-impact"><span class="ctx-icon">⚡</span>Run Impact Analysis</div>
+  <div class="ctx-item" id="ctx-focus"><span class="ctx-icon">◎</span>Focus Neighbourhood</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" id="ctx-clear"><span class="ctx-icon">✕</span>Clear Selection</div>
+</div>
+<div id="app">
+  <header id="toolbar">
+    <div id="brand"><span class="logo">⬡</span>AMBLE Spec Graph</div>
+    <select id="proj-sel" title="Select project"></select>
+    <div class="tb-sw">
+      <input id="search" type="text" placeholder="Search nodes…" autocomplete="off" spellcheck="false">
+      <span id="search-x" title="Clear">✕</span>
+    </div>
+    <div class="tb-sp"></div>
+    <select id="layout-sel" title="Graph layout">
+      <option value="auto">Auto (smart)</option>
+      <option value="cola">Cola (clustered)</option>
+      <option value="cose">CoSE (force)</option>
+      <option value="breadthfirst">Breadthfirst</option>
+      <option value="circle">Circle</option>
+    </select>
+    <button id="rebuild-btn">⟳ Rebuild</button>
+  </header>
+  <div id="main">
+    <aside id="left-panel">
+      <div id="left-header">
+        <span class="stitle">Features</span>
+        <span id="fcnt" class="cnt-badge">0</span>
+      </div>
+      <div id="fsearch-wrap"><input id="fsearch" type="text" placeholder="Filter features…" autocomplete="off"></div>
+      <div id="feature-list"></div>
+    </aside>
+    <main id="center-panel">
+      <div id="graph-toolbar">
+        <button class="gtb icon" id="fit-btn" title="Fit to screen">⊞</button>
+        <button class="gtb icon" id="reset-btn" title="Reset view">⊡</button>
+        <button class="gtb icon" id="zi-btn" title="Zoom in">+</button>
+        <button class="gtb icon" id="zo-btn" title="Zoom out">−</button>
+        <div class="gt-sep"></div>
+        <span class="gt-lbl">Nodes</span>
+        <div id="node-togs" style="display:flex;gap:4px;align-items:center"></div>
+        <div class="gt-sep"></div>
+        <span class="gt-lbl">Edges</span>
+        <div id="edge-togs" style="display:flex;gap:4px;align-items:center"></div>
+      </div>
+      <div id="cy-wrap">
+        <div id="cy"></div>
+        <div id="graph-size-badge"></div>
+        <div id="minimap"><canvas id="mmcanvas" width="320" height="220"></canvas></div>
+      </div>
+    </main>
+    <aside id="right-panel">
+      <div id="d-empty"><div class="ei">⬡</div><div class="et">Select a node to view details</div></div>
+      <div id="d-content" class="hidden"></div>
+    </aside>
+  </div>
+  <footer id="status-bar">
+    <span id="st-n" class="st-acc">0</span> nodes
+    <span class="st-sep">·</span>
+    <span id="st-e" class="st-acc">0</span> edges
+    <span class="st-sep">·</span>
+    <span id="st-f" class="st-acc">0</span> features
+    <span class="st-sep">·</span>
+    last rebuilt: <span id="st-r">—</span>
+    <div style="flex:1"></div>
+    <span id="st-layout" style="opacity:.45;font-size:10px"></span>
+  </footer>
+</div>
+<script>
+'use strict';
+
+const NC={feature:'#1f6feb',scenario:'#238636',entity:'#9e6a03',constraint:'#da3633',interface:'#8957e5',step:'#21262d'};
+const NB={feature:'#388bfd',scenario:'#3fb950',entity:'#d29922',constraint:'#f78166',interface:'#bc8cff',step:'#484f58'};
+const EC={CONTAINS:'#30363d',SHARES_STATE_WITH:'#f78166',REFERENCES:'#58a6ff',PRECEDES:'#3fb950',REQUIRES:'#d2a8ff'};
+const NS={feature:40,scenario:28,entity:22,constraint:22,interface:22,step:16};
+const NF={feature:11,scenario:10,entity:9,constraint:9,interface:9,step:8};
+const NT=['feature','scenario','entity','constraint','interface','step'];
+const ET=['CONTAINS','SHARES_STATE_WITH','REFERENCES','PRECEDES','REQUIRES'];
+const EL={CONTAINS:'Contains',SHARES_STATE_WITH:'Shares State',REFERENCES:'References',PRECEDES:'Precedes',REQUIRES:'Requires'};
+
+// Default: show only feature + scenario — entity/constraint/step hidden until toggled
+// This is the primary latency fix: fewer nodes = much faster layout
+const DEFAULT_VIS_NODES = new Set(['feature','scenario']);
+
+let cy=null,gd=null,proj=null,selId=null,ctxId=null,actFeat=null;
+let visN=new Set(DEFAULT_VIS_NODES),visE=new Set(ET);
+let sq='',impactOn=false,colaOk=false,mmTimer=null;
+let specTextCache=new Map(); // featureName → specText (lazy-loaded)
+
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function trunc(s,n){if(!s)return '';return s.length>n?s.slice(0,n-1)+'…':s}
+function hexRgb(h){return `${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)}`}
+function relTime(iso){
+  if(!iso)return '—';
+  const d=Date.now()-new Date(iso).getTime();
+  if(d<60000)return 'just now';
+  if(d<3600000)return Math.floor(d/60000)+'m ago';
+  if(d<86400000)return Math.floor(d/3600000)+'h ago';
+  return Math.floor(d/86400000)+'d ago';
+}
+function toast(msg,type='info',ms=4000){
+  const t=document.createElement('div');
+  t.className='toast '+type;t.textContent=msg;
+  $('toasts').appendChild(t);
+  setTimeout(()=>t.remove(),ms);
+}
+function loading(on,sub=''){
+  on?$('loading').classList.remove('hidden'):$('loading').classList.add('hidden');
+  if(sub)$('ld-sub').textContent=sub;else $('ld-sub').textContent='';
+}
+
+// ── Smart layout selection ────────────────────────────────────────────────
+// Chooses the best layout based on visible node count to avoid freezing.
+// Cola: great for small graphs (<120 nodes) — physics-based, beautiful clusters
+// CoSE: good for medium graphs (120-400 nodes) — uses rAF, non-blocking
+// Breadthfirst: fast for large graphs (>400 nodes) — O(n) placement
+function chooseLayout(visibleNodeCount) {
+  const sel = $('layout-sel').value;
+  if (sel !== 'auto') return sel;
+  if (visibleNodeCount < 120) return 'cola';
+  if (visibleNodeCount < 400) return 'cose';
+  return 'breadthfirst';
+}
+
+function updateSizeBadge(visibleNodeCount) {
+  const badge = $('graph-size-badge');
+  if (!badge) return;
+  if (visibleNodeCount < 120) { badge.style.display='none'; return; }
+  badge.style.display = 'block';
+  if (visibleNodeCount >= 400) {
+    badge.className = 'graph-size-badge warning'; // note: no # prefix
+    badge.textContent = `⚠ Large graph (${visibleNodeCount} nodes) — using fast layout`;
+    badge.style.cssText = 'position:absolute;top:10px;left:10px;background:rgba(13,17,23,.85);border:1px solid #9e6a03;border-radius:4px;padding:4px 10px;font-size:11px;color:#e3b341;pointer-events:none';
+  } else {
+    badge.style.cssText = 'position:absolute;top:10px;left:10px;background:rgba(13,17,23,.85);border:1px solid var(--border);border-radius:4px;padding:4px 10px;font-size:11px;color:var(--muted);pointer-events:none';
+    badge.textContent = `${visibleNodeCount} visible nodes — using CoSE layout`;
+  }
+}
+
+// ── Toggles ──────────────────────────────────────────────────────────────
+function buildToggles(){
+  const nw=$('node-togs'); nw.innerHTML='';
+  for(const t of NT){
+    const el=document.createElement('div');
+    el.className='ntog'+(visN.has(t)?'':' off'); el.dataset.t=t;
+    el.title='Toggle '+t+' nodes';
+    el.innerHTML=`<span class="dot" style="background:${NC[t]}"></span>${t}`;
+    el.onclick=()=>{
+      visN.has(t)?visN.delete(t):visN.add(t);
+      el.classList.toggle('off',!visN.has(t));
+      applyVis();
+    };
+    nw.appendChild(el);
+  }
+  const ew=$('edge-togs'); ew.innerHTML='';
+  for(const t of ET){
+    const el=document.createElement('div');
+    el.className='etog'+(visE.has(t)?'':' off'); el.dataset.t=t;
+    el.title='Toggle '+EL[t]+' edges';
+    el.innerHTML=`<span class="line" style="background:${EC[t]}"></span>${EL[t]}`;
+    el.onclick=()=>{visE.has(t)?visE.delete(t):visE.add(t);el.classList.toggle('off',!visE.has(t));applyVis()};
+    ew.appendChild(el);
+  }
+}
+
+// ── API ───────────────────────────────────────────────────────────────────
+async function apiProjects(){const r=await fetch('/api/projects');if(!r.ok)throw new Error('Projects API '+r.status);return (await r.json()).projects||[]}
+async function apiGraph(p){const r=await fetch('/api/graph?project='+encodeURIComponent(p));const d=await r.json();if(!r.ok)throw new Error(d.error||'Graph API '+r.status);return d}
+async function apiImpact(p,nid){const r=await fetch('/api/impact?project='+encodeURIComponent(p)+'&nodeId='+encodeURIComponent(nid));const d=await r.json();if(!r.ok)throw new Error(d.error||'Impact '+r.status);return d}
+
+// Lazy-load spec text only when a feature node is selected
+async function apiSpec(p, featureName) {
+  if (specTextCache.has(featureName)) return specTextCache.get(featureName);
+  const r = await fetch('/api/graph/spec?project='+encodeURIComponent(p)+'&feature='+encodeURIComponent(featureName));
+  const d = await r.json();
+  const text = d.specText || '';
+  specTextCache.set(featureName, text);
+  return text;
+}
+
+// ── Projects ──────────────────────────────────────────────────────────────
+async function initProjects(){
+  const projects=await apiProjects();
+  const sel=$('proj-sel'); sel.innerHTML='';
+  if(!projects.length){const o=document.createElement('option');o.textContent='— no projects —';sel.appendChild(o);return}
+  for(const p of projects){const o=document.createElement('option');o.value=p.name;o.textContent=p.name;sel.appendChild(o)}
+  proj=projects[0].name; sel.value=proj;
+  await refreshGraph(proj);
+}
+
+async function refreshGraph(p){
+  specTextCache.clear(); // invalidate spec cache on project change / rebuild
+  loading(true, 'Fetching graph data…');
+  try{
+    gd=await apiGraph(p);
+    $('ld-txt').textContent='Rendering graph…';
+    $('ld-sub').textContent=`${gd.nodeCount} nodes, ${gd.edgeCount} edges`;
+    renderFeatureBrowser(gd.features||[]);
+    // Yield to browser before starting layout (allows loading overlay to paint)
+    await new Promise(r=>setTimeout(r,16));
+    renderGraph(gd.nodes||[],gd.edges||[]);
+    updateStatus();
+  }catch(e){toast('Failed to load: '+e.message,'error',6000)}
+  finally{loading(false)}
+}
+
+// ── Feature Browser ───────────────────────────────────────────────────────
+function renderFeatureBrowser(features){
+  const q=$('fsearch').value.toLowerCase();
+  const fl=$('feature-list'); fl.innerHTML='';
+  const filtered=q?features.filter(f=>f.displayName.toLowerCase().includes(q)||f.name.toLowerCase().includes(q)):features;
+  $('fcnt').textContent=filtered.length;
+  for(const f of filtered){
+    const card=document.createElement('div');
+    card.className='fcard'+(actFeat===f.name?' active':'');
+    card.dataset.fn=f.name;
+    const tags=(f.tags||[]).slice(0,5).map(t=>{
+      const bare=t.replace('@','').toLowerCase();
+      const cls=['critical','security','performance','perf','auth','error'].includes(bare)?bare:'';
+      return `<span class="fc-tag ${cls}">${esc(t)}</span>`;
+    }).join('');
+    card.innerHTML=`<div class="fc-name" title="${esc(f.displayName)}">${esc(f.displayName)}</div>
+<div class="fc-badges">
+  <span class="fc-badge sc">${f.scenarioCount} scenarios</span>
+  ${f.entityCount>0?`<span class="fc-badge en">${f.entityCount} entities</span>`:''}
+  ${f.constraintCount>0?`<span class="fc-badge co">${f.constraintCount} constraints</span>`:''}
+</div>
+${tags?`<div class="fc-tags">${tags}</div>`:''}
+<div class="fc-meta">${relTime(f.lastGenerated)}</div>`;
+    card.onclick=()=>selectFeature(f);
+    fl.appendChild(card);
+  }
+}
+
+function selectFeature(feat){
+  actFeat=feat.name;
+  document.querySelectorAll('.fcard').forEach(c=>c.classList.toggle('active',c.dataset.fn===feat.name));
+  if(!cy)return;
+  const ids=new Set(feat.nodeIds||[]);
+  cy.batch(()=>{
+    cy.elements().removeClass('dimmed');
+    cy.nodes().forEach(n=>{if(!ids.has(n.id()))n.addClass('dimmed')});
+    cy.edges().forEach(e=>{if(!ids.has(e.source().id())&&!ids.has(e.target().id()))e.addClass('dimmed')});
+  });
+  const fn=cy.getElementById(feat.featureId);
+  if(fn&&fn.length&&!fn.hasClass('ht'))cy.animate({fit:{eles:fn.closedNeighborhood(':visible'),padding:80},duration:600});
+  // Load feature node details — spec text fetched lazily
+  const nd=(gd.nodes||[]).find(n=>n.id===feat.featureId);
+  if(nd)showDetail(nd);
+}
+
+// ── Cytoscape ─────────────────────────────────────────────────────────────
+function cyStyle(){
+  return [
+    {selector:'node',style:{
+      'background-color':'data(color)','border-color':'data(border)','border-width':1.5,'border-opacity':.6,
+      'label':'data(label)','color':'#c9d1d9','font-family':'system-ui,-apple-system,sans-serif',
+      'font-size':'data(fs)','text-valign':'bottom','text-halign':'center','text-margin-y':4,
+      'text-wrap':'wrap','text-max-width':'80px','width':'data(sz)','height':'data(sz)','z-index':1}},
+    {selector:'node[type="feature"]',style:{'shape':'round-rectangle','border-width':2,'border-opacity':.85,'font-weight':700}},
+    {selector:'node:selected',style:{'border-width':3,'border-color':'#e6edf3','border-opacity':1,'z-index':10}},
+    {selector:'edge',style:{
+      'width':1.2,'line-color':'data(color)','target-arrow-color':'data(color)',
+      'target-arrow-shape':'triangle','arrow-scale':.9,'curve-style':'bezier','opacity':.5,'label':'','z-index':0}},
+    {selector:'edge.show-lbl',style:{
+      'label':'data(label)','font-size':9,'color':'#8b949e',
+      'text-background-color':'#161b22','text-background-opacity':.9,'text-background-padding':'3px',
+      'opacity':.9,'z-index':5}},
+    {selector:'.ht',style:{'display':'none'}},
+    {selector:'.dimmed',style:{'opacity':.1}},
+    {selector:'.imp-hl',style:{'border-color':'#e3b341','border-width':3,'border-opacity':1}},
+    {selector:'.sdim',style:{'opacity':.1}},
+  ];
+}
+
+function renderGraph(nodes,edges){
+  if(cy){cy.destroy();cy=null}
+  try{if(typeof cola!=='undefined')colaOk=true}catch(_){}
+
+  const elems=[];
+  for(const n of nodes){
+    elems.push({data:{
+      id:n.id,type:n.type,label:trunc(n.name||n.text||n.id,22),
+      fullName:n.name||n.text||n.id,color:NC[n.type]||'#444',border:NB[n.type]||'#666',
+      sz:NS[n.type]||20,fs:NF[n.type]||9,desc:n.description?trunc(n.description,80):'',
+      tags:n.tags||[],featureId:n.featureId||null,keyword:n.keyword||null,
+      featureName:n.featureName||null,
+    }});
+  }
+  for(const e of edges){
+    elems.push({data:{id:e.id,source:e.source,target:e.target,type:e.type,
+      color:EC[e.type]||'#444',label:EL[e.type]||e.type}});
+  }
+
+  cy=cytoscape({container:$('cy'),elements:elems,style:cyStyle(),layout:{name:'preset'},
+    wheelSensitivity:.25,minZoom:.04,maxZoom:8,boxSelectionEnabled:false});
+
+  applyVis();
+  setupCyHandlers();
+  runLayout();
+}
+
+// ── Visibility ────────────────────────────────────────────────────────────
+function applyVis(){
+  if(!cy)return;
+  cy.batch(()=>{
+    cy.nodes().forEach(n=>n.toggleClass('ht',!visN.has(n.data('type'))));
+    cy.edges().forEach(e=>{
+      const t=e.data('type');
+      const sh=!visN.has(e.source().data('type'))||!visN.has(e.target().data('type'));
+      e.toggleClass('ht',!visE.has(t)||sh);
+    });
+  });
+  schedMM();
+}
+
+// ── Layout ────────────────────────────────────────────────────────────────
+function runLayout(nameOverride){
+  if(!cy)return;
+  if(nameOverride && nameOverride !== 'auto'){
+    $('layout-sel').value = nameOverride;
+  }
+
+  const vis=cy.elements(':visible');
+  const cnt=vis.nodes().length;
+  const chosen = chooseLayout(cnt);
+
+  updateSizeBadge(cnt);
+  $('st-layout').textContent = `layout: ${chosen}${$('layout-sel').value==='auto'?` (auto, ${cnt} nodes)`:''}`;
+
+  const anim=cnt<200; // disable animation for large graphs
+  const eff=(chosen==='cola'&&colaOk)?'cola':chosen==='cola'?'cose':chosen;
+
+  let cfg;
+  if(eff==='cola') {
+    // Reduced maxSimulationTime: 4000→1000. Prevents main-thread freeze.
+    // nodeSpacing increased to reduce overlap (fewer iterations needed).
+    cfg={name:'cola',animate:anim,animationDuration:700,nodeSpacing:28,edgeLengthVal:110,
+         maxSimulationTime:1000,infinite:false,fit:true,padding:40,randomize:false};
+  } else if(eff==='breadthfirst') {
+    cfg={name:'breadthfirst',animate:false,directed:true,fit:true,padding:40,spacingFactor:1.4};
+  } else if(eff==='circle') {
+    cfg={name:'circle',animate:anim,animationDuration:700,fit:true,padding:40};
+  } else {
+    // CoSE: uses requestAnimationFrame internally — does NOT freeze the browser
+    cfg={name:'cose',animate:true,animationDuration:0,animationEasing:'ease-out',
+         nodeRepulsion:4500,nodeOverlap:20,idealEdgeLength:90,fit:true,padding:40,
+         randomize:cnt>150,refresh:20,componentSpacing:40,nestingFactor:.9};
+  }
+
+  try{
+    const l=vis.layout(cfg);
+    l.on('layoutstop',schedMM);
+    l.run();
+    if(chosen==='cola'&&!colaOk) toast('Cola unavailable — using CoSE','warning',3000);
+  } catch(e){
+    cy.elements(':visible').layout({name:'cose',fit:true,padding:40}).run();
+  }
+}
+
+// ── Cytoscape Handlers ────────────────────────────────────────────────────
+function setupCyHandlers(){
+  const tt=$('tooltip'),ttt=tt.querySelector('.tt-type'),ttn=tt.querySelector('.tt-name'),ttd=tt.querySelector('.tt-desc');
+  cy.on('mouseover','node',e=>{const d=e.target.data();ttt.textContent=d.type.toUpperCase();ttn.textContent=d.fullName||d.label;ttd.textContent=d.desc||'';tt.classList.add('show')});
+  cy.on('mousemove','node',e=>{const ev=e.originalEvent;tt.style.left=(ev.clientX+14)+'px';tt.style.top=(ev.clientY-8)+'px'});
+  cy.on('mouseout','node',()=>tt.classList.remove('show'));
+  cy.on('mouseover','edge',e=>{e.target.addClass('show-lbl');tt.classList.remove('show')});
+  cy.on('mouseout','edge',e=>e.target.removeClass('show-lbl'));
+  cy.on('tap','node',e=>{selNode(e.target.id());e.stopPropagation()});
+  cy.on('tap',e=>{if(e.target===cy)clearSel()});
+  cy.on('cxttap','node',e=>{ctxId=e.target.id();const ev=e.originalEvent;showCtx(ev.clientX,ev.clientY);e.stopPropagation()});
+  cy.on('pan zoom',throttled(schedMM,120));
+  cy.on('layoutstop',schedMM);
+}
+
+function throttled(fn,ms){let t=null;return function(){if(t)return;t=setTimeout(()=>{t=null;fn()},ms)}}
+
+// ── Selection ─────────────────────────────────────────────────────────────
+function selNode(id){
+  if(!cy)return;
+  selId=id; clearImpact();
+  cy.batch(()=>{
+    cy.elements().unselect().removeClass('dimmed');
+    const n=cy.getElementById(id);if(!n.length)return;
+    n.select();
+    cy.elements().not(n.closedNeighborhood()).addClass('dimmed');
+  });
+  const nd=(gd.nodes||[]).find(n=>n.id===id);
+  if(nd)showDetail(nd);
+}
+
+function clearSel(){
+  selId=null;actFeat=null;clearImpact();
+  if(cy)cy.elements().unselect().removeClass('dimmed sdim imp-hl');
+  document.querySelectorAll('.fcard').forEach(c=>c.classList.remove('active'));
+  $('d-empty').classList.remove('hidden');
+  $('d-content').classList.add('hidden');
+}
+
+function clearImpact(){
+  impactOn=false;
+  if(cy)cy.elements().removeClass('imp-hl');
+  const b=document.getElementById('imp-btn');if(b){b.classList.remove('active');b.textContent='⚡ Run Impact Analysis';b.disabled=false}
+}
+
+// ── Detail Panel ──────────────────────────────────────────────────────────
+function showDetail(node){
+  $('d-empty').classList.add('hidden');
+  const dc=$('d-content'); dc.classList.remove('hidden');
+  const color=NC[node.type]||'#888', border=NB[node.type]||'#888';
+  const name=node.name||node.text||node.id;
+  const edges=(gd.edges||[]).filter(e=>e.source===node.id||e.target===node.id);
+  const eGroups={};
+  for(const e of edges){if(!eGroups[e.type])eGroups[e.type]=[];eGroups[e.type].push(e)}
+  let eHtml='';
+  for(const [t,te] of Object.entries(eGroups)){
+    const c=EC[t]||'#888', lbl=EL[t]||t;
+    const rows=te.slice(0,12).map(e=>{
+      const out=e.source===node.id;
+      const oid=out?e.target:e.source;
+      const on=(gd.nodes||[]).find(n=>n.id===oid);
+      const onm=trunc(on?(on.name||on.text||oid):oid,28);
+      const oc=NC[(on||{}).type]||'#888';
+      return `<div class="ei-row" data-nid="${esc(oid)}" title="${esc(on?(on.name||on.text||oid):oid)}"><span style="color:${c};font-size:9px">${out?'→':'←'}</span><span class="tgt" style="color:${oc}">${esc(onm)}</span></div>`;
+    }).join('');
+    const more=te.length>12?`<div style="color:#8b949e;font-size:10px;padding:2px 0">+${te.length-12} more</div>`:'';
+    eHtml+=`<div class="eg"><div class="eg-lbl"><span class="ln" style="background:${c}"></span>${esc(lbl)} (${te.length})</div>${rows}${more}</div>`;
+  }
+  const tagsHtml=(node.tags||[]).length?`<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${(node.tags||[]).map(t=>`<span style="font-size:10px;padding:1px 5px;border-radius:3px;background:rgba(255,166,87,.12);color:#ffa657">${esc(t)}</span>`).join('')}</div>`:'';
+  const isFeature=node.type==='feature';
+
+  // Build spec section placeholder — spec text loaded lazily
+  const specSection = isFeature
+    ? `<div class="d-sec" id="spec-section-${esc(node.id)}">
+         <div class="d-sec-title">Specification</div>
+         <div class="gk-loading" id="spec-loading-${esc(node.id)}">⟳ Loading…</div>
+       </div>`
+    : '';
+
+  dc.innerHTML=`
+<div class="d-tbadge" style="color:${color};border-color:${border};background:rgba(${hexRgb(color)},.1)">
+  <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${color};flex-shrink:0"></span>
+  ${esc(node.type.toUpperCase())}
+</div>
+<div class="d-name">${esc(name)}</div>
+${node.description?`<div class="d-sec"><div class="d-sec-title">Description</div><div style="font-size:11px;color:#8b949e;line-height:1.5">${esc(node.description)}</div></div>`:''}
+${(node.tags||[]).length?`<div class="d-sec"><div class="d-sec-title">Tags</div>${tagsHtml}</div>`:''}
+${specSection}
+${node.keyword?`<div class="d-fld"><div class="d-fld-lbl">Keyword</div><div class="d-fld-val">${esc(node.keyword)}</div></div>`:''}
+${node.rule?`<div class="d-fld"><div class="d-fld-lbl">Rule</div><div class="d-fld-val" style="font-size:11px;color:#8b949e">${esc(trunc(node.rule,120))}</div></div>`:''}
+<div class="d-fld"><div class="d-fld-lbl">ID</div><div class="d-fld-val mono">${esc(node.id)}</div></div>
+${edges.length?`<div class="d-sec"><div class="d-sec-title">Connections (${edges.length})</div>${eHtml}</div>`:''}
+<div class="d-actions">
+  <button class="d-btn primary" id="imp-btn">⚡ Run Impact Analysis</button>
+  ${isFeature?`<button class="d-btn" id="contra-btn">⚠ Show Contradictions</button>`:''}
+</div>`;
+
+  dc.querySelectorAll('.ei-row[data-nid]').forEach(el=>{
+    el.onclick=()=>{
+      selNode(el.dataset.nid);
+      if(cy){const n=cy.getElementById(el.dataset.nid);if(n.length)cy.animate({center:{eles:n},zoom:Math.max(cy.zoom(),.8),duration:400})}
+    };
+  });
+
+  const ib=document.getElementById('imp-btn');
+  if(ib)ib.onclick=()=>doImpact(node.id);
+  const cb=document.getElementById('contra-btn');
+  if(cb)cb.onclick=()=>doContradictions(node);
+
+  // Lazy-load spec text for feature nodes
+  if(isFeature && node.id){
+    // Find the feature name for this feature node
+    const feat = (gd.features||[]).find(f=>f.featureId===node.id);
+    const featureName = feat ? feat.name : null;
+    if(featureName){
+      loadSpecText(featureName, node.id);
+    }
+  }
+}
+
+async function loadSpecText(featureName, nodeId) {
+  const loadingEl = document.getElementById(`spec-loading-${nodeId}`);
+  const sectionEl = document.getElementById(`spec-section-${nodeId}`);
+  if(!loadingEl || !sectionEl) return;
+  try {
+    const text = await apiSpec(proj, featureName);
+    if(!document.getElementById(`spec-loading-${nodeId}`)) return; // node deselected
+    if(text){
+      loadingEl.outerHTML = `<div class="gk-block">${hlGherkin(text)}</div>`;
+    } else {
+      sectionEl.style.display='none';
+    }
+  } catch(_) {
+    if(loadingEl) loadingEl.textContent = '(spec unavailable)';
+  }
+}
+
+// ── Gherkin ───────────────────────────────────────────────────────────────
+function hlGherkin(text){
+  return text.split('\n').map(line=>{
+    const tr=line.trimStart(),es=esc(line);
+    if(tr.startsWith('#'))return `<span class="gk-cm">${es}</span>`;
+    if(/^@/.test(tr))return es.replace(/(@\S+)/g,'<span class="gk-tag">$1</span>');
+    if(/^Feature:/i.test(tr))return es.replace(/(Feature:)(.*)/i,'<span class="gk-kw">$1</span><span class="gk-ti">$2</span>');
+    if(/^(Background:|Rule:)/i.test(tr))return es.replace(/^(\s*)(Background:|Rule:)(.*)/i,'$1<span class="gk-kw">$2</span><span class="gk-ti">$3</span>');
+    if(/^Scenario Outline:/i.test(tr))return es.replace(/(Scenario Outline:)(.*)/i,'<span class="gk-sc">$1</span><span class="gk-ti">$2</span>');
+    if(/^Scenario:/i.test(tr))return es.replace(/(Scenario:)(.*)/i,'<span class="gk-sc">$1</span><span class="gk-ti">$2</span>');
+    if(/^Examples:/i.test(tr))return es.replace(/(Examples:)(.*)/i,'<span class="gk-ex">$1</span>$2');
+    if(/^(Given|When|Then|And|But) /i.test(tr))return es.replace(/^(\s*)(Given|When|Then|And|But)( .*)/i,'$1<span class="gk-sk">$2</span><span class="gk-st">$3</span>');
+    if(/^\|/.test(tr))return `<span class="gk-tb">${es.replace(/(&quot;[^&]*&quot;)/g,'<span class="gk-str">$1</span>')}</span>`;
+    return es;
+  }).join('\n');
+}
+
+// ── Impact ────────────────────────────────────────────────────────────────
+async function doImpact(nodeId){
+  const btn=document.getElementById('imp-btn');if(!btn)return;
+  if(impactOn){clearImpact();return}
+  btn.textContent='⏳ Analyzing…';btn.disabled=true;
+  try{
+    const r=await apiImpact(proj,nodeId);
+    const aff=r.affected||[];
+    if(!aff.length){toast('No dependent nodes found','info');btn.textContent='⚡ Run Impact Analysis';btn.disabled=false;return}
+    impactOn=true;
+    const ids=new Set(aff.map(n=>n.id));
+    cy.batch(()=>cy.nodes().forEach(n=>{if(ids.has(n.id()))n.addClass('imp-hl')}));
+    btn.textContent=`✕ Clear (${aff.length} affected)`;btn.classList.add('active');btn.disabled=false;
+    toast('Impact: '+aff.length+' nodes depend on this','info');
+  }catch(e){toast('Impact failed: '+e.message,'error');btn.textContent='⚡ Run Impact Analysis';btn.disabled=false}
+}
+
+async function doContradictions(node){
+  try{
+    const r=await fetch('/api/contradictions?project='+encodeURIComponent(proj)+'&feature='+encodeURIComponent(node.name||node.id));
+    const d=await r.json();
+    if(!r.ok){if(d.code==='NO_DIST')toast('Run "npx tsc" in packages/amble first','warning',6000);else toast(d.error||'Failed','error');return}
+    const c=d.contradictions||[];
+    if(!c.length)toast('No contradictions found','success');else toast('Found '+c.length+' contradiction(s)','warning',6000);
+  }catch(e){toast('Contradictions failed: '+e.message,'error')}
+}
+
+// ── Search ────────────────────────────────────────────────────────────────
+function applySearch(){
+  if(!cy)return;
+  const q=sq.trim().toLowerCase();
+  cy.batch(()=>{
+    cy.elements().removeClass('sdim');
+    if(!q)return;
+    cy.nodes().forEach(n=>{if(!(n.data('fullName')||'').toLowerCase().includes(q))n.addClass('sdim')});
+    cy.edges().forEach(e=>{if(e.source().hasClass('sdim')&&e.target().hasClass('sdim'))e.addClass('sdim')});
+  });
+}
+
+// ── Minimap ───────────────────────────────────────────────────────────────
+function schedMM(){if(mmTimer)clearTimeout(mmTimer);mmTimer=setTimeout(drawMM,80)}
+function drawMM(){
+  if(!cy)return;
+  const canvas=$('mmcanvas');if(!canvas)return;
+  const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#0d1117';ctx.fillRect(0,0,W,H);
+  const vis=cy.nodes(':visible');if(!vis.length)return;
+  const bb=vis.boundingBox();if(!bb.w||!bb.h)return;
+  const pad=8,scx=(W-2*pad)/bb.w,scy=(H-2*pad)/bb.h,sc=Math.min(scx,scy);
+  const ox=pad+((W-2*pad)-bb.w*sc)/2,oy=pad+((H-2*pad)-bb.h*sc)/2;
+  const mm=(x,y)=>[ox+(x-bb.x1)*sc,oy+(y-bb.y1)*sc];
+  cy.edges(':visible').forEach(e=>{
+    if(e.hasClass('dimmed')||e.hasClass('sdim'))return;
+    const sp=e.source().position(),tp=e.target().position();
+    const [x1,y1]=mm(sp.x,sp.y),[x2,y2]=mm(tp.x,tp.y);
+    ctx.strokeStyle='rgba(255,255,255,.07)';ctx.lineWidth=.5;
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  });
+  cy.nodes(':visible').forEach(n=>{
+    const p=n.position(),[x,y]=mm(p.x,p.y);
+    const r=Math.max(1.5,n.data('sz')*sc/2);
+    const dim=n.hasClass('dimmed')||n.hasClass('sdim');
+    ctx.globalAlpha=dim?.15:1;
+    ctx.fillStyle=NC[n.data('type')]||'#444';
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  });
+  ctx.globalAlpha=1;
+  const ext=cy.extent(),[vx1,vy1]=mm(ext.x1,ext.y1),[vx2,vy2]=mm(ext.x2,ext.y2);
+  ctx.strokeStyle='rgba(88,166,255,.55)';ctx.lineWidth=1;
+  ctx.strokeRect(vx1,vy1,vx2-vx1,vy2-vy1);
+}
+
+// ── Context Menu ──────────────────────────────────────────────────────────
+function showCtx(x,y){const m=$('ctx');m.style.left=x+'px';m.style.top=y+'px';m.style.display='block'}
+function hideCtx(){$('ctx').style.display='none'}
+
+// ── Status ────────────────────────────────────────────────────────────────
+function updateStatus(){
+  if(!gd)return;
+  $('st-n').textContent=gd.nodeCount||0;
+  $('st-e').textContent=gd.edgeCount||0;
+  $('st-f').textContent=gd.featureCount||0;
+  $('st-r').textContent=relTime(gd.lastRebuilt);
+}
+
+// ── Listeners ─────────────────────────────────────────────────────────────
+function setupListeners(){
+  $('proj-sel').onchange=e=>{proj=e.target.value;actFeat=null;clearSel();refreshGraph(proj)};
+  const si=$('search');
+  si.oninput=e=>{sq=e.target.value;$('search-x').style.display=sq?'block':'none';applySearch()};
+  $('search-x').onclick=()=>{si.value='';sq='';$('search-x').style.display='none';applySearch()};
+  $('fsearch').oninput=()=>{if(gd)renderFeatureBrowser(gd.features||[])};
+  $('fit-btn').onclick=()=>{if(cy)cy.animate({fit:{eles:cy.elements(':visible'),padding:40},duration:500})};
+  $('reset-btn').onclick=()=>{if(cy)cy.animate({zoom:1,pan:{x:0,y:0},duration:400})};
+  $('zi-btn').onclick=()=>{if(cy)cy.animate({zoom:cy.zoom()*1.4,duration:200})};
+  $('zo-btn').onclick=()=>{if(cy)cy.animate({zoom:cy.zoom()/1.4,duration:200})};
+  $('layout-sel').onchange=e=>runLayout(e.target.value);
+  $('rebuild-btn').onclick=async()=>{
+    const b=$('rebuild-btn');b.disabled=true;b.textContent='⟳ Rebuilding…';
+    try{
+      const r=await fetch('/api/rebuild?project='+encodeURIComponent(proj),{method:'POST'});
+      const d=await r.json();
+      if(!r.ok){if(d.code==='NO_DIST')toast('Run "npx tsc" in packages/amble first','warning',6000);else toast(d.error||'Rebuild failed','error')}
+      else{toast('Graph rebuilt successfully','success');await refreshGraph(proj)}
+    }catch(e){toast('Rebuild failed: '+e.message,'error')}
+    finally{b.disabled=false;b.textContent='⟳ Rebuild'}
+  };
+  $('ctx-impact').onclick=()=>{hideCtx();if(ctxId){selNode(ctxId);setTimeout(()=>doImpact(ctxId),100)}};
+  $('ctx-focus').onclick=()=>{hideCtx();if(ctxId&&cy){const n=cy.getElementById(ctxId);if(n.length)cy.animate({fit:{eles:n.closedNeighborhood(':visible'),padding:60},duration:500})}};
+  $('ctx-clear').onclick=()=>{hideCtx();clearSel()};
+  document.onclick=e=>{if(!$('ctx').contains(e.target))hideCtx()};
+  document.onkeydown=e=>{
+    if(e.key==='Escape'){hideCtx();clearSel()}
+    if(e.key==='f'&&!e.ctrlKey&&!e.metaKey&&document.activeElement.tagName!=='INPUT'){
+      if(cy)cy.animate({fit:{eles:cy.elements(':visible'),padding:40},duration:500});
+    }
+  };
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+async function init(){
+  if(window.__cdnErr&&window.__cdnErr.includes('cytoscape')){
+    loading(false);toast('Cytoscape.js CDN failed. Check internet connection.','error',0);return;
+  }
+  try{if(typeof cola!=='undefined')colaOk=true}catch(_){}
+  buildToggles();
+  setupListeners();
+  try{await initProjects()}
+  catch(e){loading(false);toast('Init failed: '+e.message,'error',8000)}
+}
+document.addEventListener('DOMContentLoaded',init);
+</script>
+</body>
+</html>

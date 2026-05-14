@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { buildIntraFeatureEdges } from "../src/parser/edge-builder.js";
 import { extractConstraints } from "../src/parser/constraint-extractor.js";
 import { extractInterfaces } from "../src/parser/interface-extractor.js";
-import type { FeatureNode, ScenarioNode, StepNode, EntityNode } from "../src/core/interfaces/index.js";
+import type { FeatureNode, ScenarioNode, StepNode, EntityNode, ConstraintNode } from "../src/core/interfaces/index.js";
 
 const feature: FeatureNode = { id: "feat-1", type: "feature", name: "User Auth" };
 const scenarios: ScenarioNode[] = [
@@ -64,6 +64,38 @@ describe("intra-feature edge builder", () => {
     const edges = buildIntraFeatureEdges(feature, scenarios, steps, entities);
     const ids = edges.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  // --- REFERENCES edges ---
+
+  it("creates Step→Entity REFERENCES edges", () => {
+    const edges = buildIntraFeatureEdges(feature, scenarios, steps, entities);
+    const refEdges = edges.filter((e) => e.type === "REFERENCES");
+    // "user" appears in step-1 text ("registered user") and step-4 text
+    expect(refEdges.length).toBeGreaterThan(0);
+    expect(refEdges.some((e) => e.target === "ent-1")).toBe(true); // ent-1 = user
+  });
+
+  it("creates Step→Constraint REFERENCES edges for all Then-phase steps in covered scenarios", () => {
+    // New behavior (AMBLE-065 fix): constraint.appliesTo is the source of truth.
+    // All Then-phase steps in a covered scenario get REFERENCES edges to the constraint.
+    // Previously, only steps with step.text === constraint.rule were wired (exact match
+    // almost never fires for AI-generated specs — see ADR in edge-builder.ts for rationale).
+    const constraintSteps: StepNode[] = [
+      { id: "cs-1", type: "step", keyword: "Then", text: "the account must be locked after 5 attempts", scenarioId: "scen-1" },
+    ];
+    const constraints: ConstraintNode[] = [
+      { id: "con-1", type: "constraint", name: "account lock", rule: "the account must be locked after 5 attempts", appliesTo: ["scen-1"] },
+    ];
+    // scen-1 has 2 Then steps: step-3 (from base steps) + cs-1 (added here)
+    const edges = buildIntraFeatureEdges(feature, scenarios, [...steps, ...constraintSteps], entities, constraints);
+    const conRefEdges = edges.filter((e) => e.type === "REFERENCES" && e.target === "con-1");
+    // Both Then steps in scen-1 should be wired to con-1
+    expect(conRefEdges).toHaveLength(2);
+    expect(conRefEdges.map((e) => e.source)).toContain("cs-1");
+    expect(conRefEdges.map((e) => e.source)).toContain("step-3");
+    // Scen-2 should not be wired (constraint only covers scen-1)
+    expect(conRefEdges.map((e) => e.source)).not.toContain("step-6");
   });
 });
 

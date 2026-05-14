@@ -3,18 +3,15 @@
  * Patterns: "must", "should not", "requires", "at least", "at most", "maximum", "minimum", etc.
  */
 
+import { randomUUID } from "node:crypto";
 import type { StepNode, ConstraintNode } from "../core/interfaces/index.js";
 
-let constraintCounter = 0;
-
 function nextConstraintId(): string {
-  constraintCounter++;
-  return `constr-${constraintCounter.toString().padStart(4, "0")}`;
+  return `constr-${randomUUID()}`;
 }
 
-export function resetConstraintCounter(): void {
-  constraintCounter = 0;
-}
+// Kept for backwards compatibility — no longer needed with UUID-based IDs
+export function resetConstraintCounter(): void {}
 
 const CONSTRAINT_PATTERNS = [
   /\b(must(?:\s+be)?)\b/i,

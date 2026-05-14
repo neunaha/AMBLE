@@ -93,4 +93,5 @@ export interface SpecFragment {
   readonly nodes: readonly SpecNode[];
   readonly edges: readonly GraphEdge[];
   readonly cross_refs?: readonly GraphEdge[];
+  readonly gherkinSource?: string;
 }

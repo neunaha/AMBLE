@@ -72,6 +72,7 @@ export async function generateSpec(
       parseResult.scenarios,
       parseResult.steps,
       entities,
+      constraints,
     );
 
     return {

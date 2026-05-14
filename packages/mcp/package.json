@@ -9,8 +9,8 @@
     "build": "tsc",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "tsc --noEmit",
-    "typecheck": "tsc --noEmit"
+    "lint": "tsc -p tsconfig.check.json --noEmit",
+    "typecheck": "tsc -p tsconfig.check.json --noEmit"
   },
   "keywords": [
     "mcp",
@@ -19,8 +19,13 @@
     "amble"
   ],
   "license": "MIT",
+  "bin": {
+    "amble-mcp": "./dist/cli.js"
+  },
   "dependencies": {
-    "amble": "workspace:*"
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "amble": "workspace:*",
+    "zod": "^4.3.6"
   },
   "devDependencies": {
     "vitest": "^3.0.0"

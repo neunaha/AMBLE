@@ -3,18 +3,15 @@
  * Patterns: HTTP methods + paths, endpoint URLs, API calls.
  */
 
+import { randomUUID } from "node:crypto";
 import type { StepNode, InterfaceNode } from "../core/interfaces/index.js";
 
-let interfaceCounter = 0;
-
 function nextInterfaceId(): string {
-  interfaceCounter++;
-  return `iface-${interfaceCounter.toString().padStart(4, "0")}`;
+  return `iface-${randomUUID()}`;
 }
 
-export function resetInterfaceCounter(): void {
-  interfaceCounter = 0;
-}
+// Kept for backwards compatibility — no longer needed with UUID-based IDs
+export function resetInterfaceCounter(): void {}
 
 // Match: "POST /api/auth/login", "GET /users", "a DELETE request to /api/items/123"
 const API_PATTERN = /\b(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b\s+(?:request\s+(?:to|is\s+sent\s+to)\s+)?([/][a-zA-Z0-9/_{}.-]+)/gi;
