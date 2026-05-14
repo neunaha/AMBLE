@@ -8,7 +8,8 @@
     "test": "turbo run test",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "uat": "npx tsx uat/runner.ts"
+    "uat": "npx tsx uat/runner.ts",
+    "setup": "bash scripts/setup-local.sh"
   },
   "devDependencies": {
     "@types/node": "^25.5.0",

@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# AMBLE local setup — for users who already have the repo cloned
+#
+# Usage:
+#   pnpm setup                 (from repo root, after install)
+#   bash scripts/setup-local.sh
+#
+# Environment overrides:
+#   AMBLE_SKIP_MCP   set to 1 to skip Claude Code MCP registration
+
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SKIP_MCP="${AMBLE_SKIP_MCP:-}"
+cd "$REPO_ROOT"
+
+echo "→ AMBLE local install from $REPO_ROOT"
+
+# ─── 1. Prerequisites ──────────────────────────────────────────────────────
+if ! command -v claude >/dev/null; then
+  echo ""
+  echo "✗ claude CLI not found."
+  echo "  AMBLE requires Claude Code: https://docs.claude.com/claude-code"
+  exit 1
+fi
+
+# Ensure pnpm is on PATH. If absent but corepack is available, create a
+# transient shim that wraps `corepack pnpm` — this lets turbo's per-package
+# subprocess find a pnpm binary without requiring `corepack enable` (which
+# needs root to write to /usr/local/bin).
+if ! command -v pnpm >/dev/null; then
+  if command -v corepack >/dev/null; then
+    echo "→ pnpm not on PATH — creating transient corepack shim (no root needed)"
+    SHIM_DIR="$(mktemp -d -t amble-pnpm.XXXXXX)"
+    cat > "$SHIM_DIR/pnpm" <<'SHIM_EOF'
+#!/usr/bin/env bash
+exec corepack pnpm "$@"
+SHIM_EOF
+    chmod +x "$SHIM_DIR/pnpm"
+    export PATH="$SHIM_DIR:$PATH"
+    trap 'rm -rf "$SHIM_DIR"' EXIT
+  else
+    echo "✗ pnpm and corepack both unavailable."
+    echo "  Install pnpm: npm install -g pnpm@9.15.4"
+    exit 1
+  fi
+fi
+
+# ─── 2. Install + build ────────────────────────────────────────────────────
+echo "→ Installing dependencies..."
+pnpm install --silent
+
+echo "→ Building packages..."
+pnpm build
+
+# ─── 3. Install amble CLI shim ─────────────────────────────────────────────
+# Install a small bash shim at $HOME/.local/bin/amble that execs the built
+# CLI via node. This avoids `pnpm link --global` (which needs PNPM_HOME
+# configured) and `npm install -g` (which needs root for /usr/local/bin).
+# $HOME/.local/bin is the de-facto user-local bin directory on macOS/Linux.
+echo "→ Installing amble CLI shim..."
+
+BIN_DIR="$HOME/.local/bin"
+mkdir -p "$BIN_DIR"
+
+CLI_PATH="$REPO_ROOT/packages/amble/dist/cli/index.js"
+if [ ! -f "$CLI_PATH" ]; then
+  echo "✗ Built CLI not found at $CLI_PATH — build must have failed."
+  exit 1
+fi
+
+cat > "$BIN_DIR/amble" <<SHIM_EOF
+#!/usr/bin/env bash
+exec node "$CLI_PATH" "\$@"
+SHIM_EOF
+chmod +x "$BIN_DIR/amble"
+
+# Check whether $BIN_DIR is on PATH already (it usually is — claude lives here too).
+case ":$PATH:" in
+  *":$BIN_DIR:"*)
+    ;;
+  *)
+    echo ""
+    echo "⚠ $BIN_DIR is not on your PATH."
+    echo "  Add this line to your shell profile (~/.zshrc or ~/.bashrc):"
+    echo ""
+    echo "    export PATH=\"\$HOME/.local/bin:\$PATH\""
+    echo ""
+    echo "  Then run: exec \$SHELL"
+    ;;
+esac
+
+# ─── 4. MCP registration ───────────────────────────────────────────────────
+BACKUP=""
+
+if [ -n "$SKIP_MCP" ]; then
+  echo "→ Skipping MCP registration (AMBLE_SKIP_MCP set)"
+else
+  echo "→ Registering AMBLE MCP server with Claude Code..."
+
+  CFG="$HOME/.claude.json"
+  MCP_PATH="$REPO_ROOT/packages/mcp/dist/cli.js"
+
+  if [ ! -f "$MCP_PATH" ]; then
+    echo "✗ MCP dist not found at $MCP_PATH — build must have failed."
+    exit 1
+  fi
+
+  [ -f "$CFG" ] || echo '{}' > "$CFG"
+
+  BACKUP="$CFG.bak.$(date +%Y%m%d-%H%M%S)"
+  cp "$CFG" "$BACKUP"
+
+  if command -v jq >/dev/null; then
+    jq --arg p "$MCP_PATH" \
+       '.mcpServers = (.mcpServers // {}) | .mcpServers.amble = {type:"stdio", command:"node", args:[$p]}' \
+       "$CFG" > "$CFG.tmp" && mv "$CFG.tmp" "$CFG"
+  elif command -v python3 >/dev/null; then
+    python3 - <<PYEOF
+import json
+cfg_path = "$CFG"
+mcp_path = "$MCP_PATH"
+with open(cfg_path) as f:
+    cfg = json.load(f)
+cfg.setdefault("mcpServers", {})["amble"] = {
+    "type": "stdio",
+    "command": "node",
+    "args": [mcp_path],
+}
+with open(cfg_path, "w") as f:
+    json.dump(cfg, f, indent=2)
+PYEOF
+  else
+    echo "⚠ Neither jq nor python3 found. Edit $CFG manually and add:"
+    echo "    \"mcpServers\": { \"amble\": { \"type\":\"stdio\", \"command\":\"node\", \"args\":[\"$MCP_PATH\"] } }"
+  fi
+fi
+
+# ─── 5. Final report ───────────────────────────────────────────────────────
+echo ""
+echo "╔══════════════════════════════════════════════╗"
+echo "║  ✓ AMBLE installed                           ║"
+echo "╚══════════════════════════════════════════════╝"
+echo ""
+echo "  Repo:    $REPO_ROOT"
+echo "  CLI:     $(command -v amble 2>/dev/null || echo '(restart shell)')"
+[ -z "$SKIP_MCP" ] && [ -n "$BACKUP" ] && echo "  MCP:     registered in ~/.claude.json"
+[ -z "$SKIP_MCP" ] && [ -n "$BACKUP" ] && echo "  Backup:  $BACKUP"
+echo ""
+echo "Next steps:"
+echo ""
+echo "  cd ~/your-project"
+echo "  amble init                # Initialize specs/ directory"
+echo "  amble spec infer .        # AI-bootstrap specs from existing code"
+echo "  amble graph rebuild       # Build the spec graph"
+echo "  amble classify            # Risk-tier each feature"
+echo "  amble spec validate       # SNF grade A-F per feature"
+echo ""
+echo "Then restart Claude Code to load the AMBLE MCP tools."
+echo ""

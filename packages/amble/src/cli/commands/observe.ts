@@ -10,12 +10,13 @@
 import type { Command } from "commander";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { randomUUID } from "node:crypto";
 import { resolveProjectDir } from "../resolve-project.js";
 import { createAuditLogger } from "../../core/observe/audit-logger.js";
 import { computeHealthReport } from "../../core/observe/metrics.js";
 import type { MetricResult, MetricStatus, HealthReport } from "../../core/observe/metrics.js";
 import { createSpecGraphBuilder, readIndex, readFragment } from "../../core/index.js";
-import type { ConstraintNode } from "../../core/interfaces/index.js";
+import type { ConstraintNode, SpecFragment } from "../../core/interfaces/index.js";
 
 // ---------------------------------------------------------------------------
 // Formatting helpers
@@ -150,6 +151,28 @@ function serializeContractsAsYaml(contracts: readonly ObsContract[]): string {
   return lines.join("\n") + (lines.length > 0 ? "\n" : "");
 }
 
+const GHERKIN_CONSTRAINT_RE = /^#\s*(Security|Performance|Reliability|Compliance)\s+constraint:\s*(.+)$/i;
+
+function extractGherkinCommentConstraints(fragment: SpecFragment): readonly ObsContract[] {
+  if (!fragment.gherkinSource) return [];
+  const contracts: ObsContract[] = [];
+  for (const line of fragment.gherkinSource.split("\n")) {
+    const m = GHERKIN_CONSTRAINT_RE.exec(line.trim());
+    if (!m) continue;
+    const kind = m[1]!.toLowerCase();
+    const rule = m[2]!.trim();
+    contracts.push({
+      metric: deriveMetricName(rule),
+      threshold: extractThreshold(rule),
+      violation_definition: rule,
+      traces_to: fragment.feature,
+      severity: (kind === "security" || kind === "compliance") ? "critical" : "warning",
+      spec_node_id: `comment-${randomUUID()}`,
+    });
+  }
+  return contracts;
+}
+
 export function generateObservabilityContracts(projectRoot: string): {
   contracts: readonly ObsContract[];
   featureCount: number;
@@ -162,10 +185,13 @@ export function generateObservabilityContracts(projectRoot: string): {
     return { contracts: [], featureCount: 0 };
   }
 
+  const fragments: SpecFragment[] = [];
   const builder = createSpecGraphBuilder();
   for (const name of featureNames) {
     try {
-      builder.addFragment(readFragment(specsDir, name));
+      const frag = readFragment(specsDir, name);
+      fragments.push(frag);
+      builder.addFragment(frag);
     } catch {
       // skip unreadable fragments
     }
@@ -173,6 +199,8 @@ export function generateObservabilityContracts(projectRoot: string): {
   const graph = builder.build();
 
   const contracts: ObsContract[] = [];
+
+  // Source 1: typed constraint nodes in the graph (from parseGherkin + extractConstraints)
   for (const node of graph.getNodes()) {
     if (node.type !== "constraint") continue;
     const constraint = node as ConstraintNode;
@@ -186,6 +214,13 @@ export function generateObservabilityContracts(projectRoot: string): {
       severity: isSecurityRule(constraint.rule) ? "critical" : "warning",
       spec_node_id: constraint.id,
     });
+  }
+
+  // Source 2: Gherkin file-level constraint comments (# Security constraint: ...)
+  for (const frag of fragments) {
+    for (const c of extractGherkinCommentConstraints(frag)) {
+      contracts.push(c);
+    }
   }
 
   return { contracts, featureCount: featureNames.length };

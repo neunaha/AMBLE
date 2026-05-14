@@ -1,6 +1,6 @@
 {
   "name": "@amble/mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AMBLE MCP server — exposes Spec Graph to AI coding agents via Model Context Protocol",
   "type": "module",
   "main": "./dist/index.js",

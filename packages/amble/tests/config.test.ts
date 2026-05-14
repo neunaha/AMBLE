@@ -2,33 +2,33 @@ import { describe, it, expect } from "vitest";
 import { AmbleConfigSchema } from "../src/core/config/schema.js";
 
 describe("config schema", () => {
-  // --- Valid configs (all 3 providers) ---
+  // --- Valid configs (claude -p backend, no provider field) ---
 
   describe("valid configurations", () => {
     const validConfigs = [
       {
-        name: "anthropic with budget",
-        config: { provider: "anthropic", model: "claude-sonnet-4-20250514", apiKeyEnv: "ANTHROPIC_API_KEY", budget: { maxPerSession: 10.0 } },
+        name: "model only",
+        config: { model: "claude-sonnet-4-6" },
       },
       {
-        name: "openai without budget",
-        config: { provider: "openai", model: "gpt-4o", apiKeyEnv: "OPENAI_API_KEY" },
+        name: "model with budget",
+        config: { model: "claude-sonnet-4-6", budget: { maxPerSession: 10.0 } },
       },
       {
-        name: "ollama with custom URL",
-        config: { provider: "ollama", model: "llama3", ollamaUrl: "http://localhost:11434" },
-      },
-      {
-        name: "minimal anthropic (no budget, no governance)",
-        config: { provider: "anthropic", model: "claude-haiku-4-5-20251001" },
-      },
-      {
-        name: "with governance override",
-        config: { provider: "anthropic", model: "claude-sonnet-4-20250514", governance: { defaultTier: "critical" } },
+        name: "model with governance",
+        config: { model: "claude-sonnet-4-6", governance: { defaultTier: "critical" } },
       },
       {
         name: "budget with all fields",
-        config: { provider: "openai", model: "gpt-4o-mini", apiKeyEnv: "KEY", budget: { maxPerSession: 50, maxPerCommand: 5, warningThreshold: 0.5 } },
+        config: { model: "claude-haiku-4-5", budget: { maxPerSession: 50, maxPerCommand: 5, warningThreshold: 0.5 } },
+      },
+      {
+        name: "empty object (model has default)",
+        config: {},
+      },
+      {
+        name: "missing model (uses default claude-sonnet-4-6)",
+        config: { budget: { maxPerSession: 5 } },
       },
     ];
 
@@ -38,23 +38,25 @@ describe("config schema", () => {
         expect(result.success).toBe(true);
       });
     }
+
+    it("applies default model when omitted", () => {
+      const result = AmbleConfigSchema.safeParse({});
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.model).toBe("claude-sonnet-4-6");
+      }
+    });
   });
 
   // --- Invalid configs ---
 
   describe("invalid configurations", () => {
     const invalidConfigs = [
-      { name: "unknown provider", config: { provider: "gemini", model: "pro" } },
-      { name: "empty provider string", config: { provider: "", model: "test" } },
-      { name: "empty model string", config: { provider: "anthropic", model: "" } },
-      { name: "missing provider entirely", config: { model: "claude-sonnet-4-20250514" } },
-      { name: "missing model entirely", config: { provider: "anthropic" } },
-      { name: "empty object", config: {} },
+      { name: "empty model string", config: { model: "" } },
       { name: "null input", config: null },
       { name: "string input", config: "not an object" },
       { name: "number input", config: 42 },
       { name: "array input", config: [1, 2, 3] },
-      { name: "invalid ollama URL (not a URL)", config: { provider: "ollama", model: "llama3", ollamaUrl: "not-a-url" } },
     ];
 
     for (const { name, config } of invalidConfigs) {
@@ -68,7 +70,7 @@ describe("config schema", () => {
   // --- Budget edge cases ---
 
   describe("budget validation", () => {
-    const base = { provider: "anthropic" as const, model: "claude-sonnet-4-20250514" };
+    const base = { model: "claude-sonnet-4-6" };
 
     it("rejects negative maxPerSession", () => {
       const result = AmbleConfigSchema.safeParse({ ...base, budget: { maxPerSession: -5 } });
@@ -109,7 +111,7 @@ describe("config schema", () => {
   // --- Governance edge cases ---
 
   describe("governance validation", () => {
-    const base = { provider: "anthropic" as const, model: "claude-sonnet-4-20250514" };
+    const base = { model: "claude-sonnet-4-6" };
 
     const validTiers = ["critical", "important", "standard", "routine"] as const;
     for (const tier of validTiers) {

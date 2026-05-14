@@ -3,7 +3,38 @@
 Working notes, ideas, and temporary context for the current session.
 
 ## Commit Sequence Counter
-**Next: AMBLE-078**
+**Next: AMBLE-098**
+
+## UAT v1 Bugfix Wave (2026-05-15) — feat/pivot-claude-code-native
+- ✅ AMBLE-097 — fix(core/infer,cli,govern): UAT v1 bug batch — 6 bugs + version string
+  - BUG-01 (HIGH): infer-engine.ts now parses Gherkin into nodes/edges via parseGherkin + extractConstraints + buildIntraFeatureEdges
+  - BUG-02 (MEDIUM): resolve-project.ts checks specs/.amble/config.yaml as local project detection fallback
+  - BUG-03 (MEDIUM): rules.ts expanded Critical "security vulnerability surface" with DLP-specific phrases
+  - BUG-04 (MEDIUM): observe.ts generateObservabilityContracts now extracts Gherkin file comments (# Security/Performance constraint:)
+  - BUG-05 (LOW): classify.ts no-args path defaults to --all behavior
+  - BUG-06 (LOW): scenario_depth_avg auto-resolved by BUG-01 fix (fragment nodes now populated)
+  - Version: cli/index.ts now reads version from package.json; fragment.ts bumped to 0.5.0
+  - Bonus: graph.ts impact command now resolves feature names (not just UUIDs) — F-B4 fix
+  - Tests: 490 passing (amble) + 18 (mcp), 0 TS errors
+
+## ADR-023 Pivot (2026-05-15) — feat/pivot-claude-code-native — COMPLETE ✅
+- ✅ AMBLE-087 (5ab20a1) — ADR-023: Claude-Code-only LLM backend via `claude -p`
+  - `.claude/decisions.md` — ADR-023 appended + supersession notes for ADR-002/006/010/013
+  - `.claude/rules/forbidden-patterns.md` — removed provider-SDK import rule, added gateway rule
+- ✅ AMBLE-088 (88eb50e) — ClaudeCodeGateway: claude -p subprocess, offline path kept
+- ✅ AMBLE-089 (09c8cde) — Drop provider/apiKey/ollamaUrl from schema + fix CLI consumers
+- ✅ AMBLE-090 (13b62cd) — Remove classifyFeature orphan from govern/classifier
+- ✅ AMBLE-091 (96d83c9) — Rewrite llm-gateway.test.ts + fix govern/config tests (490 passing)
+- ✅ AMBLE-092 (1e62403) — docs(meta): update CLAUDE.md + progress for ADR-023 pivot
+- ✅ AMBLE-093 (7446526) — chore(version): bump amble 0.5.0 + mcp 0.2.0 for ADR-023 pivot
+- ✅ AMBLE-094 (9ebd1ed) — docs(readme): ADR-023 pivot — remove multi-provider, add Claude Code install path
+  (scratchpad.md included in this commit as it was pre-staged from previous session)
+- Wave complete: 8 commits AMBLE-087..094 on feat/pivot-claude-code-native
+- ✅ AMBLE-095 (b379c31) — chore(meta): scratchpad cleanup — wave completion record
+- ✅ AMBLE-096 — fix(scripts): ~/.local/bin shim + corepack fallback (installer smoke test PASS)
+  - Replaced `pnpm --filter amble link --global` (unsupported) with direct ~/.local/bin/amble shim
+  - Added corepack-shim fallback when pnpm not on PATH (no-root path)
+  - Verified end-to-end: amble --version works, MCP entry registered, idempotent re-run
 
 ## Current Session (2026-05-04)
 - Phase 0: MERGED to main
@@ -68,9 +99,19 @@ Working notes, ideas, and temporary context for the current session.
 - Stats: 469 tests (451 amble + 18 mcp), 0 TS errors
 - Comments audit: JSDoc on all exported functions ✓
 
+## Spec Infer Feature — AMBLE-083 (2026-05-08)
+- ✅ AMBLE-083 — feat(core/infer, cli): amble spec infer
+  - Branch: feat/spec-infer (based on AMBLE-082 / feat/phase-4-mcp-review)
+  - 475 tests passing, 0 TS errors, pushed to origin
+  - Implements `amble spec infer [dir]` — reverse flow from code → Gherkin
+  - core/infer/infer-engine.ts: scanSourceFiles, groupByDirectory, readGroupContent, buildOfflineTemplate, buildInferPrompt, inferSpecs
+  - cli/commands/infer.ts: --ext, --offline, --dry-run, --overwrite, offline noop gateway
+  - 24 tests covering scan, grouping, offline, dry-run, truncation, integration
+
 ## Next Actions
-1. ⬜ PR for feat/phase-4-mcp-review → main
-2. ⬜ Phase 5: SIE + COA + Ecosystem
+1. ⬜ PR for feat/spec-infer → main (or merge into feat/phase-4-mcp-review)
+2. ⬜ PR for feat/phase-4-mcp-review → main
+3. ⬜ Phase 5: SIE + COA + Ecosystem
 
 ## Git auth note
 Active gh account is ailab-dev0 (no push access to divyansh2508/AMBLE).

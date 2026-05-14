@@ -32,9 +32,7 @@ export function loadConfig(projectRoot: string): AmbleConfig {
 
 export function getDefaultConfig(): AmbleConfig {
   return {
-    provider: "anthropic",
-    model: "claude-sonnet-4-20250514",
-    apiKeyEnv: "ANTHROPIC_API_KEY",
+    model: 'claude-sonnet-4-6',
     budget: {
       maxPerSession: 5.0,
       warningThreshold: 0.8,

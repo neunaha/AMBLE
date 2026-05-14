@@ -6,9 +6,13 @@
 import { readdirSync, statSync, readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, basename, dirname } from "node:path";
 import type { LLMGateway } from "../interfaces/index.js";
+import type { SpecNode, GraphEdge } from "../interfaces/index.js";
 import { createFragment } from "../../storage/fragment.js";
 import { getBaseName, slugify } from "../../utils/strings.js";
 import { logger } from "../../utils/logger.js";
+import { parseGherkin } from "../../parser/gherkin-parser.js";
+import { extractConstraints } from "../../parser/constraint-extractor.js";
+import { buildIntraFeatureEdges } from "../../parser/edge-builder.js";
 
 const MODULE = "core/infer/infer-engine";
 const CONTENT_CAP = 8000;
@@ -248,7 +252,27 @@ function writeInferResult(specsDir: string, result: InferResult, overwrite: bool
   writeFileSync(featureFile, result.gherkinSource, "utf-8");
   writeFileSync(join(featureDir, "contract.yaml"), buildContractYaml(result.featureName), "utf-8");
 
-  const fragment = createFragment(result.featureName, [], [], [], result.gherkinSource);
+  let nodes: readonly SpecNode[] = [];
+  let edges: readonly GraphEdge[] = [];
+  const parseResult = parseGherkin(result.gherkinSource);
+  if (parseResult.success) {
+    const constraints = extractConstraints(parseResult.steps);
+    nodes = [parseResult.feature, ...parseResult.scenarios, ...parseResult.steps, ...constraints];
+    edges = buildIntraFeatureEdges(
+      parseResult.feature,
+      parseResult.scenarios,
+      parseResult.steps,
+      [],
+      constraints,
+    );
+  } else {
+    logger.debug(MODULE, "Gherkin parse failed — writing fragment with empty nodes", {
+      feature: result.featureName,
+      errors: parseResult.errors,
+    });
+  }
+
+  const fragment = createFragment(result.featureName, nodes, edges, [], result.gherkinSource);
   writeFileSync(fragmentFile, JSON.stringify(fragment, null, 2), "utf-8");
 
   logger.debug(MODULE, "Fragment written", { feature: result.featureName, path: fragmentFile });

@@ -122,3 +122,21 @@ Architectural and strategic decisions made during AMBLE development.
 **Status:** Accepted
 **Decision:** Classifications stored as `specs/.amble/classifications.json` — a computed index, same pattern as `cross-refs.json`. Never a source of truth; always rebuildable from fragments.
 **Why:** Consistent with fragmented storage architecture. Avoids merge conflicts — each `amble classify` run regenerates from fragments. SNF violations at severity `error` only for definitive 1SNF/BCSF; 2SNF/3SNF are `warning` (best-effort heuristics). Logger writes to stderr only, gated by `AMBLE_DEBUG` env var (not stdout, which belongs to CLI output).
+
+---
+
+## ADR-023: Claude-Code-only LLM Backend via `claude -p` (2026-05-15)
+
+**Status:** Accepted
+
+**Decision:** AMBLE's LLM gateway invokes the local `claude -p --output-format json --model <model>` subprocess for every LLM call. Multi-provider HTTP code (OpenAI, Ollama, raw Anthropic) is retired. Auth becomes zero-config — AMBLE inherits whatever auth the local Claude Code binary uses (Pro/Max subscription, ANTHROPIC_API_KEY, Bedrock, Vertex).
+
+**Implementation:** `child_process.spawn('claude', ['-p', '--output-format', 'json', '--model', model])`; prompt piped to stdin; stdout JSON parsed for `{ result, total_cost_usd, usage }`. LLMGateway interface unchanged (testability). `--offline` keeps template-generation path. `--dry-run` becomes 'list what would run' (no pre-call cost estimate possible). `--budget` becomes post-hoc accumulation from `cost_usd` in each response.
+
+**Why:** Matches AMBLE's adoption story — works only when Claude Code is installed, which is the whole point. Zero auth/config friction. Cost lands on user's Claude Code account, one billing surface. Eliminates ~250 lines of provider HTTP code.
+
+**Supersedes/affects:**
+- ADR-002 (Platform Architecture): REINTERPRETED — "multi-host via MCP" replaces "multi-provider via SDK." Adoption breadth comes from MCP protocol support (Claude Code, Cursor, Cline, Continue, JetBrains AI), not from multi-SDK adapters.
+- ADR-006 (LLM Cost Guardrails): SCOPE-REDUCED — pre-call cost estimation impossible (`claude -p` doesn't expose pre-call tokenization). Post-hoc tracking via `cost_usd` in response remains. `--budget` still enforced between calls.
+- ADR-010 (Centralized LLM Gateway): NARROWED — gateway interface stays, but now wraps a single backend. No provider dispatch.
+- ADR-013 (Claude Agent SDK for Anthropic adapter): RETIRED — Agent SDK not used. `claude -p` subprocess chosen instead. Reason: piggybacks on Claude Code's local auth without an API key; supported officially per Anthropic docs.

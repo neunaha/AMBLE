@@ -28,7 +28,7 @@ function makeNoopGateway(): LLMGateway {
       return { estimatedInputTokens: 0, estimatedOutputTokens: 0, estimatedCostUsd: 0 };
     },
     async isAvailable(): Promise<boolean> { return false; },
-    getProvider(): LLMProvider { return "ollama"; },
+    getProvider(): LLMProvider { return "anthropic"; },
     getTotalSpend(): number { return 0; },
   };
 }
@@ -78,7 +78,7 @@ export function registerInferCommand(program: Command): void {
           gateway = createGateway(config);
           const available = await gateway.isAvailable();
           if (!available) {
-            console.log("  No API key available. Using offline template.\n");
+            console.log("  Claude Code CLI not available. Using offline template.\n");
             useOffline = true;
             gateway = makeNoopGateway();
           }

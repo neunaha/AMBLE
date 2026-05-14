@@ -13,6 +13,7 @@
  *   7. sync      — detect drift between specs and tests
  */
 
+import { createRequire } from "node:module";
 import { Command } from "commander";
 import { registerInitCommand } from "./commands/init.js";
 import { registerSpecCommands } from "./commands/spec.js";
@@ -25,13 +26,16 @@ import { registerVerifyCommand } from "./commands/verify.js";
 import { registerInferCommand } from "./commands/infer.js";
 import { registerSyncCommand } from "./commands/sync.js";
 
+const require = createRequire(import.meta.url);
+const pkg = require("../../package.json") as { version: string };
+
 const program = new Command();
 
 program
   .enablePositionalOptions()
   .name("amble")
   .description("AMBLE: Agent-Model-Based Lifecycle Engineering — specification-first SDLC for AI-assisted development")
-  .version("0.1.0");
+  .version(pkg.version);
 
 registerInitCommand(program);
 registerSpecCommands(program);

@@ -14,7 +14,7 @@ export function createFragment(
 ): SpecFragment {
   return {
     schema_version: 1,
-    amble_version: "0.1.0",
+    amble_version: "0.5.0",
     feature: featureName,
     nodes,
     edges,

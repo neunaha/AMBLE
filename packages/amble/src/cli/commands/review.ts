@@ -94,14 +94,8 @@ export function registerReviewCommand(program: Command): void {
       try {
         const config = loadConfig(projectRoot);
         gateway = createGateway({
-          provider: config.provider,
           model: config.model,
-          apiKey: config.apiKey,
-          apiKeyEnv: config.apiKeyEnv,
-          ollamaUrl: config.ollamaUrl,
-          budget: config.budget
-            ? { maxPerSession: config.budget.maxPerSession }
-            : undefined,
+          budget: config.budget ? { maxPerSession: config.budget.maxPerSession } : undefined,
         });
       } catch (err) {
         if (!options.offline) {
@@ -110,7 +104,7 @@ export function registerReviewCommand(program: Command): void {
           process.exit(1);
         }
         // Offline: use a stub gateway (no API calls will be made)
-        gateway = createGateway({ provider: "anthropic", model: "claude-sonnet-4-6" });
+        gateway = createGateway({ model: 'claude-sonnet-4-6' });
       }
 
       let result: ReviewResult;

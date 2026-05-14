@@ -120,10 +120,15 @@ export const TIER_RULES: Readonly<Record<RiskTier, readonly TierRule[]>> = {
     {
       reason: "security vulnerability surface",
       keywords: [
-        "sql injection", "xss", "csrf", "cross-site",
+        "sql injection", "nosql injection", "xss", "csrf", "cross-site",
         "vulnerability", "exploit", "malicious input",
-        "sanitize input", "input validation security",
+        "sanitize input", "sanitization", "unsanitized input", "input validation security",
         "security audit", "penetration test", "security scan",
+        "hardcoded credentials", "credentials in source", "plaintext password",
+        "exposed credentials", "credentials hardcoded",
+        "missing authentication", "missing authorization", "unauthenticated endpoint",
+        "mongodb credentials", "database credentials",
+        "injection attack", "injection vulnerability",
       ],
     },
     {

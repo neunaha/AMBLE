@@ -1,134 +1,78 @@
 # AMBLE
 
-Agent-Model-Based Lifecycle Engineering — a specification-first SDLC for AI-assisted development.
+**Agent-Model-Based Lifecycle Engineering** — a specification-first SDLC for AI-assisted development.
 
-## What AMBLE Does
+AMBLE turns existing codebases into executable specification graphs, lets Claude Code work on them with full project context, and verifies every change against typed constraints. **No API key, no provider config** — AMBLE uses your local Claude Code installation.
 
-AMBLE turns plain English into structured, validated Gherkin specifications that AI coding agents can use to produce better code. It then keeps those specs honest — through a typed graph engine, quality scoring, adversarial review, and a live observability dashboard.
+---
 
-```
-You describe: "Users can log in with email and password, get locked out after 5 failed attempts"
-AMBLE generates: Feature files, constraint contracts, graph fragments — structured specs, not vague prompts
-AMBLE validates: SNF quality score, risk tier, impact graph, adversarial review
-AMBLE monitors:  SLO health dashboard, observability contract YAML for your infra tooling
-```
-
-## Features
-
-| Phase | Capability |
-|-------|-----------|
-| **Spec Generation** | AI-mediated Gherkin from plain English, batch mode, offline fallback, multi-provider (Claude / GPT / Ollama) |
-| **Graph Engine** | Typed spec graph (6 node types, 9 edge types), BFS impact traversal, cross-feature linking |
-| **SACI** | Crash-safe atomic writes, consistency checking, change sets |
-| **Quality Scoring** | SNF checker (1SNF/2SNF/3SNF/BCSF), 0-100 quality score, improvement suggestions |
-| **Governance** | Risk tier classifier (Critical/Important/Standard/Routine) |
-| **Verification** | Parallel ESLint + tsc + vitest + Semgrep pipeline, tier-aware pass/fail gate |
-| **Adversarial Review** | AI-driven code review with spec linkage; 2-pass deep review for Critical tier |
-| **MCP Server** | 4 tools for AI agents — specs, impact, constraints, Agent Work Order |
-| **Observability** | 6-metric SLO health dashboard, `observability.amble.yaml` contract generation |
-
-## Prerequisites
-
-- **Node.js** >= 22 ([download](https://nodejs.org/))
-- **pnpm** >= 9.15 (`npm install -g pnpm` or `corepack enable && corepack prepare pnpm@9.15.4 --activate`)
-
-## Getting Started
+## Quick install (one command)
 
 ```bash
-# 1. Clone and build
-git clone https://github.com/divyansh2508/AMBLE.git
-cd AMBLE
-pnpm install && pnpm run build
-
-# 2. Initialize a project
-node packages/amble/dist/cli/index.js init
-
-# 3. Generate specs interactively
-node packages/amble/dist/cli/index.js spec generate
-
-# Or generate from a requirements file
-node packages/amble/dist/cli/index.js spec generate --file requirements.md
+curl -fsSL https://raw.githubusercontent.com/divyansh2508/AMBLE/main/scripts/install.sh | bash
 ```
 
-## CLI Reference
+That's it. The installer:
 
-### Spec Generation
+1. Verifies prerequisites (`claude`, `node 22+`, `git`)
+2. Clones AMBLE to `~/.amble`
+3. Installs dependencies and builds packages
+4. Links the `amble` CLI globally so you can run it from anywhere
+5. Registers AMBLE's MCP server with Claude Code (writes `~/.claude.json` with a timestamped backup)
+6. Prints a verification report and your next commands
+
+**Optional environment overrides:**
 
 ```bash
-amble init                                    # Create or open a project
-amble spec generate                           # Interactive spec generation
-amble spec generate --intent "..." --name x  # Non-interactive / CI
-amble spec generate --file requirements.md   # Batch from doc
-amble spec generate --offline                # Template without API key
-amble spec list                              # List all features
-amble spec show <feature>                    # Show Gherkin for a feature
-amble spec validate                          # SNF quality check (0-100 score)
+AMBLE_INSTALL_DIR=~/code/amble \
+AMBLE_BRANCH=feat/something \
+AMBLE_SKIP_MCP=1 \
+  curl -fsSL https://raw.githubusercontent.com/divyansh2508/AMBLE/main/scripts/install.sh | bash
 ```
 
-### Graph Engine
+After install, restart any open Claude Code session — AMBLE's MCP tools will appear automatically.
+
+---
+
+## Step-by-step manual install
+
+If you'd rather not pipe a script to bash, do the same steps by hand.
+
+### 1. Install prerequisites
+
+| Tool | Why | Check |
+|---|---|---|
+| **[Claude Code](https://docs.claude.com/claude-code)** | AMBLE's LLM backend — uses your local Claude auth | `claude --version` |
+| **Node 22+** | Runtime | `node --version` |
+| **Git** | Clone the repo | `git --version` |
+| **pnpm 9.15+** | Workspace + build (auto-installed via corepack) | `pnpm --version` |
+
+### 2. Clone the repo
 
 ```bash
-amble graph rebuild                          # Build spec graph from .feature files
-amble graph impact <nodeId>                  # BFS impact analysis from a node
-amble graph query <module>                   # Query nodes by module/feature name
+git clone https://github.com/divyansh2508/AMBLE.git ~/.amble
+cd ~/.amble
 ```
 
-### Governance & Quality
+### 3. Install + build + link
 
 ```bash
-amble classify                               # Classify specs by risk tier (Critical/Important/Standard/Routine)
-amble spec validate                          # 1SNF/2SNF/3SNF/BCSF quality report
+pnpm setup
 ```
 
-### Verification
+This runs `scripts/setup-local.sh`, which does the same install/build/link/MCP-register flow as the curl installer (skipping the clone step since you already have the repo).
+
+Equivalent manual steps:
 
 ```bash
-amble verify                                 # Auto-detect preset (tsc+eslint+vitest)
-amble verify --preset typescript             # TypeScript + ESLint + tests
-amble verify --preset javascript             # ESLint + tests
-amble verify --preset minimal                # tsc --noEmit only
-amble verify --dry-run                       # Show what would run without running it
-amble verify --json                          # JSON output for CI
+pnpm install
+pnpm build
+pnpm --filter amble link --global
 ```
 
-### Adversarial Review
+### 4. Register the MCP server with Claude Code
 
-```bash
-amble review src/auth.ts                     # AI review linked to specs
-amble review src/auth.ts --offline           # Structural check only (no API)
-amble review src/auth.ts --dry-run           # Show what would be reviewed
-```
-
-Critical-tier features receive a 2-pass review:
-- Pass 1: spec compliance — does the code implement what's specified?
-- Pass 2: adversarial — what did Pass 1 miss?
-
-### Observability
-
-```bash
-amble observe                                # Live SLO health dashboard (6 metrics)
-amble observe generate                       # Write observability.amble.yaml
-```
-
-The generated YAML is tool-agnostic (Prometheus / Datadog / custom), derived directly from your performance and security constraints.
-
-### MCP Server (AI Agent Integration)
-
-```bash
-# Start the MCP server (stdio transport)
-node packages/mcp/dist/cli.js --project <name>
-```
-
-Tools exposed to AI agents:
-
-| Tool | What it does |
-|------|-------------|
-| `get_specs_for_module` | Return all scenarios for a module/feature |
-| `get_impact_analysis` | BFS impact from a spec node |
-| `get_constraints` | All constraints for a module (perf, security, business) |
-| `get_agent_work_order` | Full AWO: spec + constraints + verification criteria + traceability |
-
-Add to Claude Code's MCP config (`~/.claude/settings.json`):
+`pnpm setup` does this for you. If you used the manual `pnpm install`/`build`/`link` route, add this to `~/.claude.json`:
 
 ```json
 {
@@ -136,74 +80,192 @@ Add to Claude Code's MCP config (`~/.claude/settings.json`):
     "amble": {
       "type": "stdio",
       "command": "node",
-      "args": ["packages/mcp/dist/cli.js", "--project", "my-project"]
+      "args": ["/absolute/path/to/.amble/packages/mcp/dist/cli.js"]
     }
   }
 }
 ```
 
-## Runtime Debugging
+Replace `/absolute/path/to/.amble` with your install directory.
 
-Every business logic decision emits a structured log. Enable with `AMBLE_DEBUG=1`:
+### 5. Verify
 
 ```bash
-AMBLE_DEBUG=1 amble review src/auth.ts --offline 2>&1 | grep "\[DBG\]"
-# [20:15:03] [DBG] [core/review/engine] Starting review {"file":"auth.ts","tier":"Standard","linked":true}
-# [20:15:03] [DBG] [core/review/linker] Spec link {"slug":"auth","module":"Authentication","scenarios":12}
-# [20:15:03] [DBG] [core/review/engine] Review complete {"file":"auth.ts","issueCount":2,"passed":false}
-
-AMBLE_DEBUG=1 amble graph rebuild 2>&1 | grep "\[DBG\]"
-# [20:15:10] [DBG] [core/graph/spec-graph] Graph built {"nodes":1240,"edges":1243,"features":19}
+amble --version    # prints the version
+claude --version   # Claude Code is reachable
 ```
 
-## Project Structure
+Open Claude Code in any project. The AMBLE MCP tools (`get_specs_for_module`, `get_impact_analysis`, `get_constraints`, `get_agent_work_order`) should appear automatically.
+
+---
+
+## Your first AMBLE workflow
+
+```bash
+cd ~/your-project          # any TypeScript / JavaScript / Python project
+amble init                 # creates specs/ + minimal config
+amble spec infer .         # AI scans your code, generates Gherkin specs
+amble graph rebuild        # builds the typed spec graph
+amble classify             # assigns risk tier per feature (Critical / Important / Standard / Routine)
+amble spec validate        # SNF quality grade A-F + actionable suggestions
+```
+
+After ~10 minutes you have specs for a codebase that had none. Then open the project in Claude Code:
+
+```
+You: "Add password reset to the auth module"
+
+Claude Code (under the hood):
+  → calls AMBLE MCP tool get_agent_work_order
+  → receives: existing auth spec + constraints + risk tier (Critical) +
+              verification criteria + traceability links
+  → writes the new .feature file informed by spec context
+  → writes implementation
+  → runs `amble review src/auth/reset.ts` via Bash (Critical → 2-pass adversarial)
+  → runs `amble verify` (eslint + tsc + tests + semgrep)
+  → reports findings + green gates
+```
+
+---
+
+## CLI command reference
+
+| Capability | Command |
+|---|---|
+| Initialize AMBLE in a project | `amble init` |
+| AI-bootstrap specs from existing code | `amble spec infer .` |
+| Generate specs from a requirements doc | `amble spec generate --file requirements.md` |
+| Generate specs interactively | `amble spec generate` |
+| List all features | `amble spec list` |
+| Show one feature's Gherkin | `amble spec show <feature-name>` |
+| SNF quality grade (A-F) | `amble spec validate` |
+| Detect spec/test drift | `amble spec sync` |
+| Build the typed spec graph | `amble graph rebuild` |
+| "What breaks if I change this?" | `amble graph impact <node-id>` |
+| "Which specs cover this module?" | `amble graph query --module <name>` |
+| Risk-tier features | `amble classify` |
+| Run verification gates | `amble verify` |
+| Adversarial AI review of a file | `amble review src/path/to/file.ts` |
+| Live SLO health dashboard | `amble observe` |
+| Generate observability YAML | `amble observe generate` |
+
+Every LLM-touching command supports `--offline` (templates, no LLM call) and `--dry-run` (logs the intent, makes no call).
+
+---
+
+## How AMBLE integrates with Claude Code
+
+AMBLE does not make HTTP calls to Anthropic/OpenAI/Ollama. Instead, it invokes your local `claude` binary as a subprocess (`claude -p --output-format json`). This means:
+
+- ✅ **No API key in AMBLE.** Auth lives in Claude Code (Pro/Max subscription, `ANTHROPIC_API_KEY`, Bedrock, or Vertex — whatever you have configured).
+- ✅ **One billing surface.** LLM costs land on your Claude Code account.
+- ✅ **Zero AMBLE config.** No `.amble/config.yaml` provider setup, no `model` field, no budget thresholds you have to set up.
+- ✅ **MCP integration.** Claude Code reads AMBLE's spec graph through 4 MCP tools — full project context delivered to the agent before each prompt.
+
+The architectural decision is documented in [`.claude/decisions.md`](.claude/decisions.md) (ADR-023).
+
+---
+
+## Project structure
 
 ```
 AMBLE/
 ├── packages/
-│   ├── amble/           # Core engine + Gherkin parser + CLI (451 tests)
+│   ├── amble/             # Core engine + Gherkin parser + CLI
 │   │   └── src/
-│   │       ├── cli/           # Commands (init, spec, graph, classify, verify, review, observe)
+│   │       ├── cli/         # init, spec, graph, classify, verify, review, observe
 │   │       ├── core/
-│   │       │   ├── generate/  # AI-mediated spec generation
-│   │       │   ├── graph/     # GS-BDD SpecGraph (6 node types, 9 edge types)
-│   │       │   ├── govern/    # Risk tier classifier
-│   │       │   ├── llm/       # Centralized LLM gateway (Anthropic/OpenAI/Ollama)
-│   │       │   ├── observe/   # Audit logger + SLO metrics
-│   │       │   ├── review/    # Adversarial review engine
-│   │       │   ├── saci/      # Atomic writes + consistency checker
-│   │       │   ├── snf/       # SNF quality checker (1SNF–BCSF)
-│   │       │   └── verify/    # Verification pipeline (ESLint/tsc/vitest/Semgrep)
-│   │       ├── parser/        # Extended Gherkin parser
-│   │       └── storage/       # Fragmented JSON storage (crash-safe)
-│   └── mcp/             # MCP server — 4 tools for AI agents (18 tests)
-├── uat/                 # UAT runner with auto-evaluation
-├── turbo.json
-└── tsconfig.base.json   # strict mode shared config
+│   │       │   ├── generate/   # AI-mediated spec generation (uses LLM gateway)
+│   │       │   ├── graph/      # GS-BDD SpecGraph (6 node types, 9 edge types)
+│   │       │   ├── govern/     # Risk-tier classifier
+│   │       │   ├── infer/      # Reverse flow: source code → Gherkin
+│   │       │   ├── llm/        # Single backend: claude -p subprocess
+│   │       │   ├── observe/    # Audit logger + SLO metrics
+│   │       │   ├── review/     # Adversarial review engine
+│   │       │   ├── saci/       # Atomic writes + consistency checker
+│   │       │   ├── snf/        # SNF quality checker (1SNF-BCSF)
+│   │       │   ├── drift/      # Spec/test drift detection
+│   │       │   └── verify/     # Verification pipeline (eslint + tsc + tests + semgrep)
+│   │       ├── parser/         # Extended Gherkin parser
+│   │       └── storage/        # Fragmented JSON storage (crash-safe)
+│   └── mcp/               # MCP server — 4 tools for AI agents
+├── scripts/               # install.sh, setup-local.sh
+├── uat/                   # UAT runner with auto-evaluation
+└── early-documentation/   # Research papers, methodology, execution plan
 ```
+
+---
+
+## Architecture notes
+
+- **Specs are standard Gherkin.** If AMBLE disappears, `.feature` files work with Cucumber/Behave/SpecFlow — no lock-in.
+- **Fragmented storage.** Per-feature JSON fragments live alongside their `.feature` files. `cross-refs.json` is a *computed* index, rebuildable any time via `amble graph rebuild`.
+- **Single LLM backend.** All LLM calls go through `core/llm/gateway.ts`, which spawns `claude -p`. No direct HTTP provider code anywhere in the tree.
+- **Offline fallback.** Every LLM-dependent command has `--offline` (deterministic templates) and `--dry-run` (logs intent, makes no call).
+- **Audit trail.** `amble observe` shows every LLM call, exit code, latency, and cost — derived from the JSON Claude returns.
+- **Schema versioned.** Every storage file includes `schema_version`. Migration runner triggers on version mismatch.
+
+---
 
 ## Testing
 
 ```bash
-pnpm run test      # 469 tests (451 amble + 18 mcp)
-pnpm run build     # Build all packages
-pnpm run typecheck # 0 TS errors
+pnpm test           # full test suite across amble + mcp
+pnpm typecheck      # 0 TS errors (strict mode)
+pnpm build          # build all packages
+pnpm lint           # eslint across packages
 ```
 
-## Architecture Notes
-
-- **Specs are standard Gherkin** — If AMBLE disappears, `.feature` files work with Cucumber/Behave/SpecFlow
-- **Fragmented storage** — Per-feature JSON fragments; `cross-refs.json` is a computed index, rebuildable via `amble graph rebuild`
-- **All LLM calls go through `core/llm/`** — No module imports provider SDKs directly; swap providers in config
-- **Every AI command has offline fallback** — `--offline`, `--dry-run`, `--budget` flags throughout
-- **Hollow code protection** — `AMBLE_DEBUG=1` traces every business logic decision at runtime
+---
 
 ## Troubleshooting
 
-**pnpm not found:** Use `npx pnpm install` and `npx pnpm run build` instead.
+**`claude --version` fails.**
+Install Claude Code first: <https://docs.claude.com/claude-code>. AMBLE has no built-in LLM auth — it inherits Claude Code's.
 
-**Node version:** Requires Node 22+. Check with `node --version`.
+**`amble --version` fails after install.**
+The global link didn't register. From the AMBLE repo, run `pnpm --filter amble link --global`. Check `which amble`. If your shell predates the link, restart it (`exec $SHELL`).
 
-**API key issues:** Run `amble init` again — it will prompt you to enter your key.
+**MCP tools don't appear in Claude Code.**
+Restart Claude Code. Verify `~/.claude.json` contains an `amble` entry under `mcpServers` with an absolute `args` path that exists. The installer writes a timestamped backup (`~/.claude.json.bak.YYYYMMDD-HHMMSS`) — diff against it if something looks wrong.
 
-**Debug mode:** `AMBLE_DEBUG=1 amble <command> 2>&1` to see full execution trace.
+**Build fails.**
+Confirm Node 22+, pnpm 9.15+. From a clean clone: `pnpm install --frozen-lockfile && pnpm build`. If a package fails to resolve, check `pnpm-workspace.yaml`.
+
+**Spec generation / review hangs.**
+The `claude -p` subprocess is making a real LLM call — first-time latency can be 5–15s. If it sits longer, kill it and rerun with `AMBLE_DEBUG=1` to see what's being sent.
+
+**Want more detail.**
+Set `AMBLE_DEBUG=1` to trace every business-logic decision:
+
+```bash
+AMBLE_DEBUG=1 amble review src/auth.ts 2>&1 | grep '\[DBG\]'
+AMBLE_DEBUG=1 amble graph rebuild 2>&1 | grep '\[DBG\]'
+```
+
+---
+
+## Uninstall
+
+```bash
+# Remove the global CLI link
+pnpm --filter amble unlink --global
+
+# Remove the MCP entry from ~/.claude.json (manual edit, or use jq)
+jq 'del(.mcpServers.amble)' ~/.claude.json > ~/.claude.json.tmp && mv ~/.claude.json.tmp ~/.claude.json
+
+# Remove the install directory
+rm -rf ~/.amble
+```
+
+---
+
+## Contributing
+
+See `CLAUDE.md` for project conventions and `.claude/decisions.md` for the architectural decision log (ADR-001 onwards). Open issues at <https://github.com/divyansh2508/AMBLE/issues>.
+
+---
+
+## License
+
+See `LICENSE` (forthcoming).

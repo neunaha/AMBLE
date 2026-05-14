@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { resolve, join } from "node:path";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { createRegistry } from "../core/registry/registry.js";
 
@@ -19,7 +20,8 @@ export function resolveProjectDir(options: { dir: string; project?: string }): s
   const absDir = resolve(options.dir);
   const projects = registry.list();
   const isRegistered = projects.some((p) => resolve(p.path) === absDir);
-  if (!isRegistered) {
+  const hasLocalConfig = existsSync(join(absDir, "specs", ".amble", "config.yaml"));
+  if (!isRegistered && !hasLocalConfig) {
     console.warn(
       `  Warning: ${absDir} is not a registered AMBLE project.\n  Run 'amble init' to register it, or use --project <name>.\n`,
     );

@@ -247,14 +247,55 @@ export function registerClassifyCommand(program: Command): void {
       return;
     }
 
-    // No option provided
-    console.log("\n  Usage:");
-    console.log("    amble classify --feature <name>   Classify a single feature");
-    console.log("    amble classify --all              Classify all features");
-    console.log("    amble classify --show             Show stored classification results");
-    console.log("\n  Options:");
-    console.log("    --dir <path>      Project root (default: .)");
-    console.log("    --project <name>  Registered project name");
-    console.log("    --json            JSON output\n");
+    // No option provided — default to --all
+    const featureNames = readFeatureList(specsDir);
+    if (featureNames.length === 0) {
+      console.log("\n  No features found. Run 'amble spec infer' or 'amble spec generate' first.\n");
+      process.exitCode = 1;
+      return;
+    }
+
+    console.log(`\n  Classifying ${featureNames.length} feature(s)...\n`);
+
+    const fragments = [];
+    const skipped: string[] = [];
+
+    for (const name of featureNames) {
+      try {
+        fragments.push(readFragment(specsDir, name));
+      } catch {
+        skipped.push(name);
+      }
+    }
+
+    if (skipped.length > 0) {
+      console.log(`  ⚠ Skipped ${skipped.length} feature(s) with missing fragments: ${skipped.join(", ")}`);
+    }
+
+    const results = classifyAll(fragments);
+    writeClassifications(specsDir, results);
+
+    if (options.json) {
+      const out: Record<string, unknown> = {};
+      for (const [name, r] of results) {
+        out[name] = r;
+      }
+      console.log(JSON.stringify(out, null, 2));
+      return;
+    }
+
+    const counts: Record<RiskTier, number> = { Critical: 0, Important: 0, Standard: 0, Routine: 0 };
+    for (const r of results.values()) {
+      counts[r.tier]++;
+    }
+
+    console.log(`  Results:\n`);
+    console.log(`    ${TIER_EMOJI["Critical"]} Critical:  ${counts["Critical"]} feature(s)`);
+    console.log(`    ${TIER_EMOJI["Important"]} Important: ${counts["Important"]} feature(s)`);
+    console.log(`    ${TIER_EMOJI["Standard"]} Standard:  ${counts["Standard"]} feature(s)`);
+    console.log(`    ${TIER_EMOJI["Routine"]} Routine:   ${counts["Routine"]} feature(s)`);
+    console.log();
+    console.log(`  ✓ Saved to specs/.amble/classifications.json`);
+    console.log(`  Run 'amble classify --show' to view detailed results.\n`);
   });
 }

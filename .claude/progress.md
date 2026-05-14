@@ -54,3 +54,19 @@
 - [ ] Phase 5: SIE + COA + Ecosystem (Days 27-35)
 
 ---
+
+## ADR-023 Pivot — Claude-Code-only LLM Backend (2026-05-15)
+
+**Branch:** feat/pivot-claude-code-native  
+**Status:** Complete — all commits landed, tests green
+
+**Commits:**
+- AMBLE-087 (5ab20a1) — ADR-023 + forbidden-patterns rule swap
+- AMBLE-088 (88eb50e) — ClaudeCodeGateway: claude -p subprocess
+- AMBLE-089 (09c8cde) — Drop provider/apiKey/ollamaUrl + fix CLI consumers
+- AMBLE-090 (13b62cd) — Remove classifyFeature orphan
+- AMBLE-091 (96d83c9) — Rewrite llm-gateway.test.ts + govern/config tests
+
+**Result:** 490 tests passing. Multi-provider HTTP adapters (OpenAI, Ollama, raw Anthropic) retired. Auth zero-config via Claude Code.
+
+---

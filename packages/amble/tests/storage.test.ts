@@ -44,7 +44,7 @@ describe("file writer", () => {
       readFileSync(join(specsDir, "auth-login", ".amble", "fragment.json"), "utf-8"),
     ) as SpecFragment;
     expect(fragment.schema_version).toBe(1);
-    expect(fragment.amble_version).toBe("0.1.0");
+    expect(fragment.amble_version).toBe("0.5.0");
     expect(fragment.feature).toBe("auth-login");
   });
 
@@ -197,7 +197,7 @@ describe("fragment creator", () => {
   it("creates fragment with schema version 1", () => {
     const fragment = createFragment("test", [], []);
     expect(fragment.schema_version).toBe(1);
-    expect(fragment.amble_version).toBe("0.1.0");
+    expect(fragment.amble_version).toBe("0.5.0");
   });
 
   it("includes provided nodes", () => {

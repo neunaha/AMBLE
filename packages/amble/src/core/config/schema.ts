@@ -12,11 +12,7 @@ export const BudgetSchema = z.object({
 });
 
 export const AmbleConfigSchema = z.object({
-  provider: z.enum(["anthropic", "openai", "ollama"]),
-  model: z.string().min(1),
-  apiKey: z.string().optional(),         // Actual key (saved to gitignored config)
-  apiKeyEnv: z.string().optional(),       // Env var name (fallback)
-  ollamaUrl: z.string().url().optional(),
+  model: z.string().min(1).default('claude-sonnet-4-6'),
   budget: BudgetSchema.optional(),
   governance: z
     .object({

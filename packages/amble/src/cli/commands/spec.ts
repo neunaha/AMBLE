@@ -90,12 +90,11 @@ export function registerSpecCommands(program: Command): void {
 
         if (!available) {
           if (!isInteractive) {
-            console.log("  No API key available. Using offline template.\n");
+            console.log("  Claude Code CLI not available. Using offline template.\n");
             useOffline = true;
           } else {
-            const envVar = config.apiKeyEnv ?? "API_KEY";
-            console.error(`\n  ⚠ No API key found (${envVar}).`);
-            console.error(`  Run 'amble init' again to set up your API key,`);
+            console.error(`\n  ⚠ Claude Code CLI not found.`);
+            console.error(`  Install Claude Code: https://docs.claude.com/claude-code`);
             console.error(`  or use: amble spec generate --offline\n`);
             process.exitCode = 1;
             return;
@@ -187,7 +186,7 @@ export function registerSpecCommands(program: Command): void {
 
       console.log(`\n  Generating specs for: ${featureName}`);
       console.log(`  Intent: "${intent}"`);
-      console.log(`  Mode: ${useOffline ? "offline (template)" : `${config.provider}/${config.model}`}\n`);
+      console.log(`  Mode: ${useOffline ? "offline (template)" : `claude/${config.model}`}\n`);
 
       const result = await generateSpec(ctx, gateway, {
         offline: useOffline,

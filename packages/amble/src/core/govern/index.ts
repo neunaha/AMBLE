@@ -16,4 +16,4 @@ export type { RiskTier, TierRule } from "./rules.js";
 export { TIER_RULES, TIER_ORDER, isHigherRisk } from "./rules.js";
 
 export type { ClassificationResult, ClassificationsIndex } from "./classifier.js";
-export { classifyFragment, classifyAll, classifyFeature } from "./classifier.js";
+export { classifyFragment, classifyAll } from "./classifier.js";

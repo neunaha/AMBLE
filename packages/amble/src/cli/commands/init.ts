@@ -2,7 +2,7 @@
  * `amble init` — Menu-driven project setup:
  *
  * 1. Show project menu: existing projects by name OR create new
- * 2. New project: ask name → MVI checklist → provider → API key → register
+ * 2. New project: ask name → MVI checklist → verify Claude Code CLI → register
  * 3. Existing project: set working directory, confirm ready
  *
  * By the time init is done, EVERYTHING is configured.
@@ -16,11 +16,6 @@ import { stringify as toYaml } from "yaml";
 import { getDefaultConfig } from "../../core/config/loader.js";
 import { createGateway } from "../../core/llm/gateway.js";
 import { createRegistry } from "../../core/registry/registry.js";
-
-const ENV_VAR_MAP: Record<string, string> = {
-  anthropic: "ANTHROPIC_API_KEY",
-  openai: "OPENAI_API_KEY",
-};
 
 export function registerInitCommand(program: Command): void {
   program
@@ -101,7 +96,7 @@ async function createNewProjectInteractive(
   baseDir: string,
   registry: ReturnType<typeof createRegistry>,
 ): Promise<void> {
-  const { input, select, password } = await import("@inquirer/prompts");
+  const { input } = await import("@inquirer/prompts");
 
   // Step 1: Project name
   const projectName = await input({
@@ -130,59 +125,10 @@ async function createNewProjectInteractive(
     default: "Not specified",
   });
 
-  // Step 3: Provider selection
-  const provider = await select({
-    message: "LLM provider:",
-    choices: [
-      { name: "Anthropic (Claude)", value: "anthropic" },
-      { name: "OpenAI (GPT)", value: "openai" },
-      { name: "Ollama (local, no API key needed)", value: "ollama" },
-    ],
-    default: "anthropic",
-  }) as "anthropic" | "openai" | "ollama";
-
-  // Step 4: API key
-  let apiKey: string | undefined;
-  const envVarName = ENV_VAR_MAP[provider] ?? "";
-
-  if (provider !== "ollama") {
-    const existingKey = envVarName ? process.env[envVarName] : undefined;
-
-    if (existingKey) {
-      console.log(`\n  ✓ Found ${envVarName} in your environment.\n`);
-    } else {
-      console.log(`\n  ⚠ No ${envVarName} found in your environment.\n`);
-
-      const keyAction = await select({
-        message: "How would you like to set up your API key?",
-        choices: [
-          { name: "Enter API key now", value: "enter" },
-          { name: "I'll set it later (use offline mode for now)", value: "later" },
-        ],
-      });
-
-      if (keyAction === "enter") {
-        apiKey = await password({
-          message: `Enter your ${provider} API key:`,
-          mask: "*",
-          validate: (v) => v.trim().length > 5 || "API key seems too short",
-        });
-        console.log(`\n  ✓ API key saved to config.\n`);
-      } else {
-        console.log(`\n  OK. Set it later: export ${envVarName}=sk-...\n`);
-      }
-    }
-  }
-
-  // Step 5: Build config and write files
+  // Step 3: Build config and write files
   const projectDir = resolve(baseDir);
   const config = {
-    provider,
-    model: provider === "anthropic" ? "claude-sonnet-4-20250514"
-      : provider === "openai" ? "gpt-4o"
-        : "llama3",
-    ...(apiKey ? { apiKey } : {}),
-    ...(envVarName ? { apiKeyEnv: envVarName } : {}),
+    model: 'claude-sonnet-4-6',
     budget: { maxPerSession: 5.0, warningThreshold: 0.8 },
   };
 
@@ -204,13 +150,14 @@ async function createNewProjectInteractive(
   ].join("\n");
   writeFileSync(join(ambleDir, "intent.md"), mviContent, "utf-8");
 
-  // Verify API key if provided
-  if (apiKey || (envVarName && process.env[envVarName])) {
-    const testGateway = createGateway(config);
-    const isUp = await testGateway.isAvailable();
-    if (isUp) {
-      console.log(`  ✓ ${provider} API key verified.`);
-    }
+  // Verify Claude Code CLI is available
+  const testGateway = createGateway({ model: 'claude-sonnet-4-6' });
+  const isUp = await testGateway.isAvailable();
+  if (isUp) {
+    console.log(`  ✓ Claude Code CLI found.`);
+  } else {
+    console.log(`  ⚠ Claude Code CLI not found. Install from: https://docs.claude.com/claude-code`);
+    console.log(`    You can still use offline mode: amble spec generate --offline`);
   }
 
   // Register in global registry

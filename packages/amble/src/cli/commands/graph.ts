@@ -161,9 +161,35 @@ export function registerGraphCommands(program: Command): void {
 
       const graph = builder.build();
 
+      // Resolve node ID: try exact UUID match, then feature-node name, then any-node name
+      let resolvedNodeId = nodeId;
+      if (!graph.getNode(nodeId)) {
+        const lowerQuery = nodeId.toLowerCase();
+        // Prefer exact feature-node name match (most common UAT usage: "amble graph impact backend")
+        const featureMatches = graph.getNodes().filter(
+          (n) => n.type === "feature" && "name" in n &&
+            (n as { name: string }).name.toLowerCase().includes(lowerQuery),
+        );
+        const candidates = featureMatches.length > 0
+          ? featureMatches
+          : graph.getNodes().filter(
+              (n) => "name" in n && (n as { name: string }).name.toLowerCase().includes(lowerQuery),
+            );
+        if (candidates.length === 0) {
+          console.error(`Node '${nodeId}' not found in graph.`);
+          process.exit(1);
+        }
+        if (candidates.length > 1) {
+          const names = candidates.map((n) => `${"name" in n ? (n as { name: string }).name : n.id} (${n.id})`).join("\n    ");
+          console.error(`Ambiguous node name '${nodeId}'. Matches:\n    ${names}\nUse the full node ID instead.`);
+          process.exit(1);
+        }
+        resolvedNodeId = candidates[0]!.id;
+      }
+
       let impact;
       try {
-        impact = graph.getImpact(nodeId);
+        impact = graph.getImpact(resolvedNodeId);
       } catch {
         console.error(`Node '${nodeId}' not found in graph.`);
         process.exit(1);
@@ -174,7 +200,8 @@ export function registerGraphCommands(program: Command): void {
         return;
       }
 
-      console.log(`Impact analysis for node '${nodeId}':`);
+      const displayId = resolvedNodeId !== nodeId ? `${nodeId} (${resolvedNodeId})` : nodeId;
+      console.log(`Impact analysis for node '${displayId}':`);
       console.log(`${impact.affected.length} affected node(s):\n`);
 
       // Group by type
