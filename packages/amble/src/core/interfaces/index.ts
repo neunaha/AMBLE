@@ -27,11 +27,9 @@ export type {
 
 // LLM Gateway (centralized AI access)
 export type {
-  LLMProvider,
   LLMMessage,
   LLMUsage,
   LLMResponse,
-  LLMCostEstimate,
   LLMGatewayOptions,
   LLMGateway,
 } from "./llm-gateway.js";

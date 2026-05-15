@@ -281,18 +281,15 @@ export async function reviewFile(
     { role: "user" as const, content: prompt },
   ];
 
-  // Dry-run: estimate cost only
+  // Dry-run: skip LLM call, report tier only
   if (options?.dryRun) {
-    const estimate = gateway.estimateCost(messages);
-    logger.debug(MODULE, "Dry-run mode — estimating cost", { file: filePath });
+    logger.debug(MODULE, "Dry-run mode", { file: filePath });
     return {
       file: filePath,
       feature,
       tier,
       issues: [],
-      suggestions: [
-        `[dry-run] Tier: ${tier}. Estimated cost: $${estimate.estimatedCostUsd.toFixed(4)}. Input tokens: ~${estimate.estimatedInputTokens}.`,
-      ],
+      suggestions: [`[dry-run] Tier: ${tier}. Review skipped.`],
       passed: true,
     };
   }

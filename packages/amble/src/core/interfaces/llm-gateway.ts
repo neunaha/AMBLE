@@ -3,8 +3,6 @@
  * Gateway invokes `claude -p` subprocess per ADR-023; no provider SDK imports anywhere.
  */
 
-export type LLMProvider = "anthropic" | "openai" | "ollama";
-
 export interface LLMMessage {
   readonly role: "system" | "user" | "assistant";
   readonly content: string;
@@ -21,12 +19,6 @@ export interface LLMResponse {
   readonly usage: LLMUsage;
 }
 
-export interface LLMCostEstimate {
-  readonly estimatedInputTokens: number;
-  readonly estimatedOutputTokens: number;
-  readonly estimatedCostUsd: number;
-}
-
 export interface LLMGatewayOptions {
   readonly budget?: number;
   readonly offline?: boolean;
@@ -40,13 +32,7 @@ export interface LLMGateway {
     options?: LLMGatewayOptions,
   ): Promise<LLMResponse>;
 
-  estimateCost(
-    messages: readonly LLMMessage[],
-  ): LLMCostEstimate;
-
   isAvailable(): Promise<boolean>;
-
-  getProvider(): LLMProvider;
 
   getTotalSpend(): number;
 }

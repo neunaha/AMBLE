@@ -10,8 +10,6 @@ import type {
   LLMGatewayOptions,
   LLMMessage,
   LLMResponse,
-  LLMCostEstimate,
-  LLMProvider,
 } from '../interfaces/index.js';
 import { logger } from '../../utils/logger.js';
 
@@ -169,11 +167,6 @@ export function createGateway(config: GatewayConfig): InternalGateway {
       });
     },
 
-    estimateCost(_messages: readonly LLMMessage[]): LLMCostEstimate {
-      // Pre-call estimation not possible with claude -p subprocess
-      return { estimatedInputTokens: 0, estimatedOutputTokens: 0, estimatedCostUsd: 0 };
-    },
-
     async isAvailable(): Promise<boolean> {
       try {
         const result = spawnSync('claude', ['--version'], { timeout: 2000 });
@@ -181,10 +174,6 @@ export function createGateway(config: GatewayConfig): InternalGateway {
       } catch {
         return false;
       }
-    },
-
-    getProvider(): LLMProvider {
-      return 'anthropic';
     },
 
     getTotalSpend(): number {

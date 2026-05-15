@@ -13,8 +13,7 @@ import { createGateway } from "../../core/llm/gateway.js";
 import { loadConfig } from "../../core/config/loader.js";
 import { resolveProjectDir } from "../resolve-project.js";
 import { inferSpecs } from "../../core/infer/infer-engine.js";
-import type { LLMGateway, LLMCostEstimate, LLMResponse } from "../../core/interfaces/index.js";
-import type { LLMProvider } from "../../core/interfaces/llm-gateway.js";
+import type { LLMGateway, LLMResponse } from "../../core/interfaces/index.js";
 
 const DEFAULT_EXT = "ts,js";
 
@@ -24,11 +23,7 @@ function makeNoopGateway(): LLMGateway {
     async chat(): Promise<LLMResponse> {
       throw new Error("Gateway not available in offline mode");
     },
-    estimateCost(): LLMCostEstimate {
-      return { estimatedInputTokens: 0, estimatedOutputTokens: 0, estimatedCostUsd: 0 };
-    },
     async isAvailable(): Promise<boolean> { return false; },
-    getProvider(): LLMProvider { return "anthropic"; },
     getTotalSpend(): number { return 0; },
   };
 }

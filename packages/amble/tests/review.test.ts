@@ -9,8 +9,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { reviewFile } from "../src/core/review/engine.js";
 import { linkFileToSpec } from "../src/core/review/linker.js";
-import type { LLMGateway, LLMResponse, LLMCostEstimate } from "../src/core/interfaces/index.js";
-import type { LLMProvider } from "../src/core/interfaces/llm-gateway.js";
+import type { LLMGateway, LLMResponse } from "../src/core/interfaces/index.js";
 import type { SpecFragment } from "../src/core/interfaces/index.js";
 
 // ---------------------------------------------------------------------------
@@ -26,15 +25,7 @@ function makeMockGateway(responseContent: string): LLMGateway {
         usage: { inputTokens: 100, outputTokens: 50 },
       };
     },
-    estimateCost(): LLMCostEstimate {
-      return {
-        estimatedInputTokens: 100,
-        estimatedOutputTokens: 200,
-        estimatedCostUsd: 0.0042,
-      };
-    },
     async isAvailable(): Promise<boolean> { return true; },
-    getProvider(): LLMProvider { return "anthropic"; },
     getTotalSpend(): number { return 0; },
   };
 }
@@ -143,7 +134,7 @@ describe("reviewFile — dry-run mode", () => {
     rmSync(testDir, { recursive: true, force: true });
   });
 
-  it("returns cost estimate in suggestions", async () => {
+  it("returns dry-run result without calling LLM", async () => {
     const gw = makeMockGateway("");
     const result = await reviewFile(testFile, gw, { dryRun: true });
 
@@ -151,19 +142,12 @@ describe("reviewFile — dry-run mode", () => {
     expect(result.issues).toHaveLength(0);
     expect(result.suggestions.length).toBeGreaterThan(0);
     expect(result.suggestions[0]).toContain("dry-run");
-    expect(result.suggestions[0]).toContain("$");
   });
 
   it("dry-run result includes the resolved tier", async () => {
     const gw = makeMockGateway("");
     const result = await reviewFile(testFile, gw, { dryRun: true });
     expect(result.suggestions[0]).toContain("Tier:");
-  });
-
-  it("dry-run result includes estimated input token count", async () => {
-    const gw = makeMockGateway("");
-    const result = await reviewFile(testFile, gw, { dryRun: true });
-    expect(result.suggestions[0]).toContain("tokens");
   });
 });
 
