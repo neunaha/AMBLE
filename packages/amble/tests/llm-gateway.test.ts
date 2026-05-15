@@ -69,8 +69,6 @@ describe('LLM gateway — claude -p subprocess backend', () => {
         expect.objectContaining({ stdio: ['pipe', 'pipe', 'pipe'] })
       );
       expect(resp.content).toContain('Feature: Login');
-      expect(resp.usage.inputTokens).toBe(100);
-      expect(resp.usage.outputTokens).toBe(50);
     });
 
     it('accumulates spend from total_cost_usd in response', async () => {

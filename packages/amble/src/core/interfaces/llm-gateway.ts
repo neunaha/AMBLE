@@ -8,15 +8,9 @@ export interface LLMMessage {
   readonly content: string;
 }
 
-export interface LLMUsage {
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-}
-
 export interface LLMResponse {
   readonly content: string;
   readonly model: string;
-  readonly usage: LLMUsage;
 }
 
 export interface LLMGatewayOptions {

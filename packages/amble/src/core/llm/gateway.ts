@@ -90,7 +90,6 @@ export function createGateway(config: GatewayConfig): InternalGateway {
         return {
           content: buildOfflineTemplate(intent),
           model: 'offline',
-          usage: { inputTokens: 0, outputTokens: 0 },
         };
       }
 
@@ -100,7 +99,6 @@ export function createGateway(config: GatewayConfig): InternalGateway {
         return {
           content: `[dry-run] Would spawn: claude -p --output-format json --model ${model}`,
           model: 'dry-run',
-          usage: { inputTokens: 0, outputTokens: 0 },
         };
       }
 
@@ -144,7 +142,6 @@ export function createGateway(config: GatewayConfig): InternalGateway {
             const data = JSON.parse(stdout) as {
               result: string;
               total_cost_usd?: number;
-              usage?: { input_tokens: number; output_tokens: number };
             };
             const cost = data.total_cost_usd ?? 0;
             totalSpend += cost;
@@ -152,10 +149,6 @@ export function createGateway(config: GatewayConfig): InternalGateway {
             resolve({
               content: data.result,
               model,
-              usage: {
-                inputTokens: data.usage?.input_tokens ?? 0,
-                outputTokens: data.usage?.output_tokens ?? 0,
-              },
             });
           } catch {
             reject(new Error(`Failed to parse claude -p output: ${stdout.slice(0, 200)}`));

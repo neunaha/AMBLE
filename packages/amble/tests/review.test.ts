@@ -22,7 +22,6 @@ function makeMockGateway(responseContent: string): LLMGateway {
       return {
         content: responseContent,
         model: "mock",
-        usage: { inputTokens: 100, outputTokens: 50 },
       };
     },
     async isAvailable(): Promise<boolean> { return true; },
@@ -436,7 +435,6 @@ describe("reviewFile — Critical tier sequential deepening", () => {
         return {
           content: '{"issues": [], "suggestions": []}',
           model: "mock",
-          usage: { inputTokens: 100, outputTokens: 50 },
         };
       },
       estimateCost(): LLMCostEstimate {

@@ -32,7 +32,6 @@ function createMockGateway(response: string): LLMGateway {
       return {
         content: response,
         model: "mock-model",
-        usage: { inputTokens: 100, outputTokens: 200 },
       };
     },
     estimateCost() {

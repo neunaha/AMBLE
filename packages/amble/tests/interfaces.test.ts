@@ -40,10 +40,8 @@ describe("extension interfaces", () => {
     const resp: LLMResponse = {
       content: "response text",
       model: "claude-sonnet-4-20250514",
-      usage: { inputTokens: 10, outputTokens: 20 },
     };
     expect(resp.content).toBe("response text");
-    expect(resp.usage.inputTokens).toBe(10);
   });
 
   it("ValidationResult has severity levels", () => {

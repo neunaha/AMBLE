@@ -25,7 +25,7 @@ import type { LLMProvider } from "../src/core/interfaces/llm-gateway.js";
 function makeMockGateway(response: string): LLMGateway {
   return {
     async chat(): Promise<LLMResponse> {
-      return { content: response, model: "mock", usage: { inputTokens: 10, outputTokens: 20 } };
+      return { content: response, model: "mock" };
     },
     estimateCost(): LLMCostEstimate {
       return { estimatedInputTokens: 10, estimatedOutputTokens: 20, estimatedCostUsd: 0.001 };
@@ -303,7 +303,7 @@ describe("inferSpecs offline", () => {
     const gateway: LLMGateway = {
       async chat(): Promise<LLMResponse> {
         gatewayCalled = true;
-        return { content: "", model: "mock", usage: { inputTokens: 0, outputTokens: 0 } };
+        return { content: "", model: "mock" };
       },
       estimateCost(): LLMCostEstimate {
         return { estimatedInputTokens: 0, estimatedOutputTokens: 0, estimatedCostUsd: 0 };

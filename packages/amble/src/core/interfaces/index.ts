@@ -28,7 +28,6 @@ export type {
 // LLM Gateway (centralized AI access)
 export type {
   LLMMessage,
-  LLMUsage,
   LLMResponse,
   LLMGatewayOptions,
   LLMGateway,
