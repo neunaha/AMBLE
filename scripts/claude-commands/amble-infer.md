@@ -1,4 +1,5 @@
 ---
+name: amble-infer
 description: AI-generate Gherkin specs from source code via claude -p subprocess
 ---
 

@@ -91,6 +91,9 @@ case ":$PATH:" in
 esac
 
 # ─── 4. MCP registration ───────────────────────────────────────────────────
+# Two-pronged registration:
+#   (a) ~/.claude.json — global fallback, works when Claude Code CWD == project root
+#   (b) .mcp.json in $REPO_ROOT — per-project, explicit --project path, most reliable
 BACKUP=""
 
 if [ -n "$SKIP_MCP" ]; then
@@ -106,8 +109,8 @@ else
     exit 1
   fi
 
+  # (a) Global registration in ~/.claude.json (--project omitted; server defaults to CWD)
   [ -f "$CFG" ] || echo '{}' > "$CFG"
-
   BACKUP="$CFG.bak.$(date +%Y%m%d-%H%M%S)"
   cp "$CFG" "$BACKUP"
 
@@ -134,6 +137,49 @@ PYEOF
     echo "⚠ Neither jq nor python3 found. Edit $CFG manually and add:"
     echo "    \"mcpServers\": { \"amble\": { \"type\":\"stdio\", \"command\":\"node\", \"args\":[\"$MCP_PATH\"] } }"
   fi
+
+  # (b) Per-project registration in $REPO_ROOT/.mcp.json (explicit --project path)
+  # This is the most reliable form: Claude Code reads .mcp.json from the workspace root
+  # and the server knows exactly which project to serve, regardless of CWD.
+  LOCAL_MCP="$REPO_ROOT/.mcp.json"
+  if [ -f "$LOCAL_MCP" ]; then
+    # Merge amble entry into existing .mcp.json without clobbering other entries (e.g. claws)
+    if command -v jq >/dev/null; then
+      jq --arg p "$MCP_PATH" --arg d "$REPO_ROOT" \
+         '.mcpServers = (.mcpServers // {}) | .mcpServers.amble = {type:"stdio", command:"node", args:[$p,"--project",$d]}' \
+         "$LOCAL_MCP" > "$LOCAL_MCP.tmp" && mv "$LOCAL_MCP.tmp" "$LOCAL_MCP"
+    elif command -v python3 >/dev/null; then
+      python3 - <<PYEOF
+import json
+local_mcp = "$LOCAL_MCP"
+mcp_path = "$MCP_PATH"
+repo_root = "$REPO_ROOT"
+with open(local_mcp) as f:
+    cfg = json.load(f)
+cfg.setdefault("mcpServers", {})["amble"] = {
+    "type": "stdio",
+    "command": "node",
+    "args": [mcp_path, "--project", repo_root],
+}
+with open(local_mcp, "w") as f:
+    json.dump(cfg, f, indent=2)
+PYEOF
+    fi
+  else
+    # Create fresh .mcp.json
+    cat > "$LOCAL_MCP" <<MCPEOF
+{
+  "mcpServers": {
+    "amble": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["$MCP_PATH", "--project", "$REPO_ROOT"]
+    }
+  }
+}
+MCPEOF
+  fi
+  echo "  ✓ Per-project .mcp.json updated"
 fi
 
 # ─── 5. Install Claude Code slash commands ─────────────────────────────────
@@ -173,7 +219,15 @@ echo "  amble graph rebuild       # Build the spec graph"
 echo "  amble classify            # Risk-tier each feature"
 echo "  amble spec validate       # SNF grade A-F per feature"
 echo ""
-echo "Or in Claude Code, restart and use the slash commands:"
+echo "════════════════════════════════════════════════════════"
+echo "  ⚠  IMPORTANT: Restart Claude Code NOW"
+echo "     MCP tools and /amble slash commands require a"
+echo "     fresh Claude Code session to become visible."
+echo "     Cmd+Shift+P → Developer: Reload Window  (VS Code)"
+echo "     or close and reopen the Claude Code app."
+echo "════════════════════════════════════════════════════════"
+echo ""
+echo "Then in Claude Code, use the slash commands:"
 echo "  /amble        Bootstrap everything in one go (init + infer + graph)"
 echo "  /amble-init   Just init"
 echo "  /amble-infer  Just spec infer"

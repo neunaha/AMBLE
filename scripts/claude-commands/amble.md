@@ -1,4 +1,5 @@
 ---
+name: amble
 description: Bootstrap AMBLE in this project — init + spec infer + graph rebuild
 ---
 

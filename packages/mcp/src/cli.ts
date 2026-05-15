@@ -10,11 +10,11 @@ import { createAmbleMcpServer } from "./server.js";
 function parseArgs(): { projectRoot: string } {
   const args = process.argv.slice(2);
   const projectIdx = args.indexOf("--project");
-  if (projectIdx === -1 || !args[projectIdx + 1]) {
-    console.error("Usage: amble-mcp --project <path>");
-    process.exit(1);
+  if (projectIdx !== -1 && args[projectIdx + 1]) {
+    return { projectRoot: args[projectIdx + 1]! };
   }
-  return { projectRoot: args[projectIdx + 1]! };
+  // Fall back to CWD so the server works without --project (global MCP registration).
+  return { projectRoot: process.cwd() };
 }
 
 async function main(): Promise<void> {

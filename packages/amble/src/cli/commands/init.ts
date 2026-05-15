@@ -10,7 +10,7 @@
 
 import type { Command } from "commander";
 import { mkdirSync, writeFileSync, existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { stringify as toYaml } from "yaml";
 import { getDefaultConfig } from "../../core/config/loader.js";
@@ -30,7 +30,8 @@ export function registerInitCommand(program: Command): void {
       console.log("\n  AMBLE — Agent-Model-Based Lifecycle Engineering\n");
 
       if (options.nonInteractive) {
-        await createNewProject(options.dir, "amble-project", registry, false);
+        const name = basename(resolve(options.dir)) || "amble-project";
+        await createNewProject(options.dir, name, registry, false);
         return;
       }
 
@@ -82,12 +83,12 @@ export function registerInitCommand(program: Command): void {
         await createNewProjectInteractive(options.dir, registry);
 
       } catch (error) {
-        if ((error as Error)?.name === "ExitPromptError") {
-          console.log("\n  Init cancelled.\n");
-          return;
+        // No TTY (e.g. Claude Code Bash tool) or user hit Ctrl-C — fall back silently.
+        const name = basename(resolve(options.dir)) || "amble-project";
+        if ((error as Error)?.name !== "ExitPromptError") {
+          console.error("  Prompts failed. Creating with defaults.");
         }
-        console.error("  Prompts failed. Creating with defaults.");
-        await createNewProject(options.dir, "amble-project", registry, false);
+        await createNewProject(options.dir, name, registry, false);
       }
     });
 }

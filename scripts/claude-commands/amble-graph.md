@@ -1,4 +1,5 @@
 ---
+name: amble-graph
 description: Build (or rebuild) the AMBLE Spec Graph from .feature files
 ---
 
