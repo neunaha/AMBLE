@@ -1,8 +1,6 @@
 /**
  * LLMGateway — the single door for all AI calls.
- * No module imports provider SDKs directly. All go through this interface.
- * Anthropic adapter uses Claude Agent SDK underneath.
- * OpenAI/Ollama use lightweight raw SDKs.
+ * Gateway invokes `claude -p` subprocess per ADR-023; no provider SDK imports anywhere.
  */
 
 export type LLMProvider = "anthropic" | "openai" | "ollama";

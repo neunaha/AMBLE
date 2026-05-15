@@ -1,8 +1,8 @@
 /**
  * `amble spec` subcommands: generate, list, show
  *
- * Assumes `amble init` already configured everything (provider, API key).
- * If API key is missing, tells user to re-run init — doesn't try to fix it here.
+ * Assumes `amble init` already configured everything.
+ * If claude -p is unavailable, tells user to re-run init — doesn't try to fix it here.
  *
  * Phase 3 additions:
  *   - After a successful write, classify the feature and persist to classifications.json
@@ -81,7 +81,7 @@ export function registerSpecCommands(program: Command): void {
         return;
       }
 
-      // --- Step 2: Check API key (init should have handled this) ---
+      // --- Step 2: Verify Claude Code CLI is reachable ---
       let useOffline = options.offline ?? false;
 
       if (!useOffline) {
@@ -270,7 +270,7 @@ export function registerSpecCommands(program: Command): void {
 
       if (useOffline) {
         console.log(`\n  This is a template. Edit the .feature file to match your requirements.`);
-        console.log(`  Run 'amble spec generate' with an API key for AI-powered generation.\n`);
+        console.log(`  Run 'amble spec generate' without --offline to use the claude binary for AI generation.\n`);
       } else {
         console.log(`\n  Review: amble spec show ${featureName}\n`);
       }
