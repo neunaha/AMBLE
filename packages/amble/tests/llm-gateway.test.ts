@@ -120,15 +120,13 @@ describe('LLM gateway — claude -p subprocess backend', () => {
 
   describe('budget enforcement', () => {
     it('throws BudgetExceeded when totalSpend >= limit', async () => {
-      const gw = createGateway({ budget: { maxPerSession: 1.0 } });
-      gw._setSpendForTesting(1.5);
+      const gw = createGateway({ budget: { maxPerSession: 1.0 }, initialSpend: 1.5 });
       await expect(gw.chat([{ role: 'user', content: 'hello' }], { budget: 1.0 })).rejects.toThrow('Budget exceeded');
     });
 
     it('does not block when spend is within budget', async () => {
       mockSpawn.mockReturnValue(makeChild({ stdout: validResponse }) as ReturnType<typeof spawn>);
-      const gw = createGateway({ budget: { maxPerSession: 100 } });
-      gw._setSpendForTesting(0);
+      const gw = createGateway({ budget: { maxPerSession: 100 }, initialSpend: 0 });
       await expect(gw.chat([{ role: 'user', content: 'hello' }])).resolves.toBeDefined();
     });
   });

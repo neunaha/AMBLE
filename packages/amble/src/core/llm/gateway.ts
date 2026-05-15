@@ -19,10 +19,7 @@ const DEFAULT_MODEL = 'claude-sonnet-4-6';
 interface GatewayConfig {
   readonly model?: string;
   readonly budget?: { readonly maxPerSession?: number };
-}
-
-interface InternalGateway extends LLMGateway {
-  _setSpendForTesting(amount: number): void;
+  readonly initialSpend?: number;
 }
 
 function buildPrompt(messages: readonly LLMMessage[]): string {
@@ -76,11 +73,11 @@ function extractFeatureName(intent: string): string {
   return capped.charAt(0).toUpperCase() + capped.slice(1);
 }
 
-export function createGateway(config: GatewayConfig): InternalGateway {
+export function createGateway(config: GatewayConfig): LLMGateway {
   const model = config.model ?? DEFAULT_MODEL;
-  let totalSpend = 0;
+  let totalSpend = config.initialSpend ?? 0;
 
-  const gateway: InternalGateway = {
+  const gateway: LLMGateway = {
     async chat(messages: readonly LLMMessage[], options?: LLMGatewayOptions): Promise<LLMResponse> {
       // Offline mode
       if (options?.offline) {
@@ -171,10 +168,6 @@ export function createGateway(config: GatewayConfig): InternalGateway {
 
     getTotalSpend(): number {
       return totalSpend;
-    },
-
-    _setSpendForTesting(amount: number): void {
-      totalSpend = amount;
     },
   };
 
