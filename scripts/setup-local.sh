@@ -92,16 +92,27 @@ esac
 
 # ─── 4. MCP registration ───────────────────────────────────────────────────
 # Two-pronged registration:
-#   (a) ~/.claude.json — global fallback, works when Claude Code CWD == project root
+#   (a) <claude-config>/.claude.json — global fallback, works when Claude Code CWD == project root
 #   (b) .mcp.json in $REPO_ROOT — per-project, explicit --project path, most reliable
+#
+# Honors CLAUDE_CONFIG_DIR so alternate profiles (e.g. ~/.claude-campus) work.
+# Layout: when CLAUDE_CONFIG_DIR is set, .claude.json and commands/ both live
+# INSIDE that dir. When unset, Claude Code uses ~/.claude.json (outside ~/.claude).
+if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
+  CLAUDE_CFG_DIR="$CLAUDE_CONFIG_DIR"
+  CFG="$CLAUDE_CFG_DIR/.claude.json"
+else
+  CLAUDE_CFG_DIR="$HOME/.claude"
+  CFG="$HOME/.claude.json"
+fi
+
 BACKUP=""
 
 if [ -n "$SKIP_MCP" ]; then
   echo "→ Skipping MCP registration (AMBLE_SKIP_MCP set)"
 else
-  echo "→ Registering AMBLE MCP server with Claude Code..."
+  echo "→ Registering AMBLE MCP server with Claude Code ($CFG)..."
 
-  CFG="$HOME/.claude.json"
   MCP_PATH="$REPO_ROOT/packages/mcp/dist/cli.js"
 
   if [ ! -f "$MCP_PATH" ]; then
@@ -183,11 +194,12 @@ MCPEOF
 fi
 
 # ─── 5. Install Claude Code slash commands ─────────────────────────────────
-# Copy /amble, /amble-init, /amble-infer, /amble-graph into ~/.claude/commands/
+# Copy /amble, /amble-init, /amble-infer, /amble-graph into <claude-config>/commands/
 # so they show up as slash commands in any Claude Code session. Overwrites only
 # the amble*.md files — leaves all other user-defined commands untouched.
+# Honors CLAUDE_CONFIG_DIR (resolved above) so alternate profiles see them too.
 SLASH_CMD_SRC="$REPO_ROOT/scripts/claude-commands"
-SLASH_CMD_DST="$HOME/.claude/commands"
+SLASH_CMD_DST="$CLAUDE_CFG_DIR/commands"
 
 if [ -d "$SLASH_CMD_SRC" ]; then
   echo "→ Installing /amble slash commands to $SLASH_CMD_DST..."
@@ -206,7 +218,7 @@ echo "╚═══════════════════════�
 echo ""
 echo "  Repo:     $REPO_ROOT"
 echo "  CLI:      $(command -v amble 2>/dev/null || echo '(restart shell)')"
-[ -z "$SKIP_MCP" ] && [ -n "$BACKUP" ] && echo "  MCP:      registered in ~/.claude.json"
+[ -z "$SKIP_MCP" ] && [ -n "$BACKUP" ] && echo "  MCP:      registered in $CFG"
 [ -z "$SKIP_MCP" ] && [ -n "$BACKUP" ] && echo "  Backup:   $BACKUP"
 [ -d "$SLASH_CMD_DST" ] && echo "  Commands: /amble, /amble-init, /amble-infer, /amble-graph"
 echo ""
