@@ -128,17 +128,15 @@ describe("readFragment", () => {
     expect(() => readFragment(specsDir, "bad-json")).toThrow();
   });
 
-  it("auto-migrates missing schema_version (treats as 0)", () => {
-    const { schema_version: _omit, ...noVersion } = VALID_FRAGMENT;
-    writeFragment("auth-login", noVersion);
-    const result = readFragment(specsDir, "auth-login");
-    expect(result.schema_version).toBe(1);
+  it("throws for schema_version 0 (v0 migration no longer supported)", () => {
+    writeFragment("auth-login", { ...VALID_FRAGMENT, schema_version: 0 });
+    expect(() => readFragment(specsDir, "auth-login")).toThrow();
   });
 
-  it("auto-migrates schema_version: 0 to 1 instead of throwing", () => {
-    writeFragment("auth-login", { ...VALID_FRAGMENT, schema_version: 0 });
-    const result = readFragment(specsDir, "auth-login");
-    expect(result.schema_version).toBe(1);
+  it("throws for missing schema_version (no implicit v0 fallback)", () => {
+    const { schema_version: _omit, ...noVersion } = VALID_FRAGMENT;
+    writeFragment("auth-login", noVersion);
+    expect(() => readFragment(specsDir, "auth-login")).toThrow();
   });
 
   it("throws when feature field is missing", () => {
