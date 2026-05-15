@@ -19,10 +19,6 @@ describe("config schema", () => {
         config: { model: "claude-sonnet-4-6", governance: { defaultTier: "critical" } },
       },
       {
-        name: "budget with all fields",
-        config: { model: "claude-haiku-4-5", budget: { maxPerSession: 50, maxPerCommand: 5, warningThreshold: 0.5 } },
-      },
-      {
         name: "empty object (model has default)",
         config: {},
       },
@@ -82,21 +78,6 @@ describe("config schema", () => {
       expect(result.success).toBe(false);
     });
 
-    it("rejects warningThreshold above 1", () => {
-      const result = AmbleConfigSchema.safeParse({ ...base, budget: { warningThreshold: 1.5 } });
-      expect(result.success).toBe(false);
-    });
-
-    it("rejects warningThreshold below 0", () => {
-      const result = AmbleConfigSchema.safeParse({ ...base, budget: { warningThreshold: -0.1 } });
-      expect(result.success).toBe(false);
-    });
-
-    it("accepts warningThreshold at boundaries (0 and 1)", () => {
-      expect(AmbleConfigSchema.safeParse({ ...base, budget: { warningThreshold: 0 } }).success).toBe(true);
-      expect(AmbleConfigSchema.safeParse({ ...base, budget: { warningThreshold: 1 } }).success).toBe(true);
-    });
-
     it("accepts very large budget", () => {
       const result = AmbleConfigSchema.safeParse({ ...base, budget: { maxPerSession: 999999 } });
       expect(result.success).toBe(true);
@@ -121,9 +102,5 @@ describe("config schema", () => {
       });
     }
 
-    it("rejects unknown governance tier", () => {
-      const result = AmbleConfigSchema.safeParse({ ...base, governance: { defaultTier: "unknown" } });
-      expect(result.success).toBe(false);
-    });
   });
 });

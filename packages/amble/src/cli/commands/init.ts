@@ -130,7 +130,7 @@ async function createNewProjectInteractive(
   const projectDir = resolve(baseDir);
   const config = {
     model: 'claude-sonnet-4-6',
-    budget: { maxPerSession: 5.0, warningThreshold: 0.8 },
+    budget: { maxPerSession: 5.0 },
   };
 
   const specsDir = join(projectDir, "specs");

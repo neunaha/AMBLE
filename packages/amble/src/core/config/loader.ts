@@ -35,7 +35,6 @@ export function getDefaultConfig(): AmbleConfig {
     model: 'claude-sonnet-4-6',
     budget: {
       maxPerSession: 5.0,
-      warningThreshold: 0.8,
     },
   };
 }
