@@ -13,9 +13,9 @@ Run the three-step adoption flow against the current project. Use the Bash tool 
 Creates `specs/` and `specs/.amble/config.yaml`. If the directory already exists, AMBLE skips creation and prints "already initialized" — that's fine, continue.
 
 ### 2. `amble spec infer .`
-Scans source files (`.ts`/`.js`/`.py`/etc.), groups by directory, generates Gherkin `.feature` files via `claude -p`. This makes real LLM calls and counts against the local Claude Code account. Cost is typically `$0.05 – $0.50` for a small/medium project.
+Scans source files (`.ts`/`.js`/`.py`/etc.), groups by directory, generates Gherkin `.feature` files via `claude -p`. Calls run through the user's local Claude Code session — same auth, same billing surface as any other Claude Code work (Pro/Max subscription is flat-rate; API-backed setups are usage-billed by Claude Code itself, not by AMBLE).
 
-If the user has not authorized the LLM cost, run `amble spec infer . --offline` instead to produce deterministic templates without LLM calls.
+For a deterministic no-LLM run (CI, offline, or just to validate the pipeline without consuming session quota), use `amble spec infer . --offline` — produces templated `.feature` files without any `claude -p` calls.
 
 ### 3. `amble graph rebuild`
 Builds the typed Spec Graph from the generated `.feature` files. Reports node/edge/feature counts.

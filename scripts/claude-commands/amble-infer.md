@@ -9,8 +9,8 @@ Run `amble spec infer .` against the current project (or the path the user provi
 
 ## Behaviour
 
-- This makes real LLM calls through your local `claude` binary. Cost lands on the local Claude Code account (not AMBLE's, not Anthropic-direct).
-- For a quick no-cost run, suggest the user use `/amble-infer` with `--offline` appended, which produces deterministic templates without LLM calls.
+- Calls run through the user's local `claude` binary as subprocesses (ADR-023). Auth and billing belong to Claude Code (Pro/Max flat-rate, or API-backed if the user configured `ANTHROPIC_API_KEY` / Bedrock / Vertex). AMBLE has no API path of its own.
+- For a deterministic no-LLM run (offline, CI, or just to validate the pipeline), suggest `/amble-infer --offline` — produces templated `.feature` files without any `claude -p` calls.
 
 ## Report
 
