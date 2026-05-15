@@ -32,7 +32,6 @@ export function loadConfig(projectRoot: string): AmbleConfig {
 
 export function getDefaultConfig(): AmbleConfig {
   return {
-    model: 'claude-sonnet-4-6',
     budget: {
       maxPerSession: 5.0,
     },

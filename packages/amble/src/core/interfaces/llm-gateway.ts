@@ -10,7 +10,6 @@ export interface LLMMessage {
 
 export interface LLMResponse {
   readonly content: string;
-  readonly model: string;
 }
 
 export interface LLMGatewayOptions {

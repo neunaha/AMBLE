@@ -2,6 +2,7 @@
  * LLM Gateway — claude -p subprocess backend (ADR-023).
  * All AI calls spawn `claude -p --output-format json` as a child process.
  * Auth: inherits Claude Code's local auth (no API key needed).
+ * Model selection is delegated to Claude Code session — AMBLE does not pass --model.
  */
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -14,10 +15,8 @@ import type {
 import { logger } from '../../utils/logger.js';
 
 const MODULE = 'core/llm/gateway';
-const DEFAULT_MODEL = 'claude-sonnet-4-6';
 
 interface GatewayConfig {
-  readonly model?: string;
   readonly budget?: { readonly maxPerSession?: number };
   readonly initialSpend?: number;
 }
@@ -74,7 +73,6 @@ function extractFeatureName(intent: string): string {
 }
 
 export function createGateway(config: GatewayConfig): LLMGateway {
-  const model = config.model ?? DEFAULT_MODEL;
   let totalSpend = config.initialSpend ?? 0;
 
   const gateway: LLMGateway = {
@@ -86,7 +84,6 @@ export function createGateway(config: GatewayConfig): LLMGateway {
         const intent = userMsg?.content ?? 'Feature description';
         return {
           content: buildOfflineTemplate(intent),
-          model: 'offline',
         };
       }
 
@@ -94,8 +91,7 @@ export function createGateway(config: GatewayConfig): LLMGateway {
       if (options?.dryRun) {
         logger.debug(MODULE, 'Dry-run mode — would spawn claude -p');
         return {
-          content: `[dry-run] Would spawn: claude -p --output-format json --model ${model}`,
-          model: 'dry-run',
+          content: '[dry-run] Would spawn: claude -p --output-format json',
         };
       }
 
@@ -109,10 +105,10 @@ export function createGateway(config: GatewayConfig): LLMGateway {
       }
 
       const prompt = buildPrompt(messages);
-      logger.debug(MODULE, 'Spawning claude -p', { model });
+      logger.debug(MODULE, 'Spawning claude -p');
 
       return new Promise((resolve, reject) => {
-        const child = spawn('claude', ['-p', '--output-format', 'json', '--model', model], {
+        const child = spawn('claude', ['-p', '--output-format', 'json'], {
           stdio: ['pipe', 'pipe', 'pipe'],
         });
 
@@ -145,7 +141,6 @@ export function createGateway(config: GatewayConfig): LLMGateway {
             logger.debug(MODULE, 'claude -p response', { cost, totalSpend });
             resolve({
               content: data.result,
-              model,
             });
           } catch {
             reject(new Error(`Failed to parse claude -p output: ${stdout.slice(0, 200)}`));

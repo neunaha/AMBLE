@@ -5,7 +5,7 @@ import type { LLMGateway, LLMProvider } from "../src/core/interfaces/index.js";
 function createMockGateway(response: string): LLMGateway {
   return {
     async chat() {
-      return { content: response, model: "mock" };
+      return { content: response };
     },
     estimateCost() {
       return { estimatedInputTokens: 100, estimatedOutputTokens: 200, estimatedCostUsd: 0.001 };
@@ -121,7 +121,7 @@ describe("file feature extractor", () => {
     const gw: LLMGateway = {
       async chat(messages) {
         sentContent = messages.find((m) => m.role === "user")?.content ?? "";
-        return { content: VALID_EXTRACTION, model: "mock" };
+        return { content: VALID_EXTRACTION };
       },
       estimateCost() { return { estimatedInputTokens: 100, estimatedOutputTokens: 200, estimatedCostUsd: 0.001 }; },
       async isAvailable() { return true; },

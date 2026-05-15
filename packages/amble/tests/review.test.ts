@@ -21,7 +21,6 @@ function makeMockGateway(responseContent: string): LLMGateway {
     async chat(): Promise<LLMResponse> {
       return {
         content: responseContent,
-        model: "mock",
       };
     },
     async isAvailable(): Promise<boolean> { return true; },
@@ -434,7 +433,6 @@ describe("reviewFile — Critical tier sequential deepening", () => {
         callCount++;
         return {
           content: '{"issues": [], "suggestions": []}',
-          model: "mock",
         };
       },
       estimateCost(): LLMCostEstimate {

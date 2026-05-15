@@ -129,7 +129,6 @@ async function createNewProjectInteractive(
   // Step 3: Build config and write files
   const projectDir = resolve(baseDir);
   const config = {
-    model: 'claude-sonnet-4-6',
     budget: { maxPerSession: 5.0 },
   };
 
@@ -152,7 +151,7 @@ async function createNewProjectInteractive(
   writeFileSync(join(ambleDir, "intent.md"), mviContent, "utf-8");
 
   // Verify Claude Code CLI is available
-  const testGateway = createGateway({ model: 'claude-sonnet-4-6' });
+  const testGateway = createGateway({});
   const isUp = await testGateway.isAvailable();
   if (isUp) {
     console.log(`  ✓ Claude Code CLI found.`);

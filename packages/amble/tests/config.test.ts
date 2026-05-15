@@ -2,29 +2,25 @@ import { describe, it, expect } from "vitest";
 import { AmbleConfigSchema } from "../src/core/config/schema.js";
 
 describe("config schema", () => {
-  // --- Valid configs (claude -p backend, no provider field) ---
+  // --- Valid configs (claude -p backend, model selection delegated to Claude Code) ---
 
   describe("valid configurations", () => {
     const validConfigs = [
       {
-        name: "model only",
-        config: { model: "claude-sonnet-4-6" },
-      },
-      {
-        name: "model with budget",
-        config: { model: "claude-sonnet-4-6", budget: { maxPerSession: 10.0 } },
-      },
-      {
-        name: "model with governance",
-        config: { model: "claude-sonnet-4-6", governance: { defaultTier: "critical" } },
-      },
-      {
-        name: "empty object (model has default)",
+        name: "empty object",
         config: {},
       },
       {
-        name: "missing model (uses default claude-sonnet-4-6)",
-        config: { budget: { maxPerSession: 5 } },
+        name: "with budget",
+        config: { budget: { maxPerSession: 10.0 } },
+      },
+      {
+        name: "with governance",
+        config: { governance: { defaultTier: "critical" } },
+      },
+      {
+        name: "budget and governance",
+        config: { budget: { maxPerSession: 5 }, governance: { defaultTier: "standard" } },
       },
     ];
 
@@ -35,12 +31,9 @@ describe("config schema", () => {
       });
     }
 
-    it("applies default model when omitted", () => {
-      const result = AmbleConfigSchema.safeParse({});
+    it("accepts and strips unknown fields (model field is now ignored)", () => {
+      const result = AmbleConfigSchema.safeParse({ model: "claude-sonnet-4-6" });
       expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.model).toBe("claude-sonnet-4-6");
-      }
     });
   });
 
@@ -48,7 +41,6 @@ describe("config schema", () => {
 
   describe("invalid configurations", () => {
     const invalidConfigs = [
-      { name: "empty model string", config: { model: "" } },
       { name: "null input", config: null },
       { name: "string input", config: "not an object" },
       { name: "number input", config: 42 },
@@ -66,25 +58,23 @@ describe("config schema", () => {
   // --- Budget edge cases ---
 
   describe("budget validation", () => {
-    const base = { model: "claude-sonnet-4-6" };
-
     it("rejects negative maxPerSession", () => {
-      const result = AmbleConfigSchema.safeParse({ ...base, budget: { maxPerSession: -5 } });
+      const result = AmbleConfigSchema.safeParse({ budget: { maxPerSession: -5 } });
       expect(result.success).toBe(false);
     });
 
     it("rejects zero maxPerSession", () => {
-      const result = AmbleConfigSchema.safeParse({ ...base, budget: { maxPerSession: 0 } });
+      const result = AmbleConfigSchema.safeParse({ budget: { maxPerSession: 0 } });
       expect(result.success).toBe(false);
     });
 
     it("accepts very large budget", () => {
-      const result = AmbleConfigSchema.safeParse({ ...base, budget: { maxPerSession: 999999 } });
+      const result = AmbleConfigSchema.safeParse({ budget: { maxPerSession: 999999 } });
       expect(result.success).toBe(true);
     });
 
     it("accepts very small positive budget", () => {
-      const result = AmbleConfigSchema.safeParse({ ...base, budget: { maxPerSession: 0.001 } });
+      const result = AmbleConfigSchema.safeParse({ budget: { maxPerSession: 0.001 } });
       expect(result.success).toBe(true);
     });
   });
@@ -92,15 +82,12 @@ describe("config schema", () => {
   // --- Governance edge cases ---
 
   describe("governance validation", () => {
-    const base = { model: "claude-sonnet-4-6" };
-
     const validTiers = ["critical", "important", "standard", "routine"] as const;
     for (const tier of validTiers) {
       it(`accepts governance tier: ${tier}`, () => {
-        const result = AmbleConfigSchema.safeParse({ ...base, governance: { defaultTier: tier } });
+        const result = AmbleConfigSchema.safeParse({ governance: { defaultTier: tier } });
         expect(result.success).toBe(true);
       });
     }
-
   });
 });

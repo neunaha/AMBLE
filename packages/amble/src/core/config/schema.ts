@@ -10,7 +10,6 @@ export const BudgetSchema = z.object({
 });
 
 export const AmbleConfigSchema = z.object({
-  model: z.string().min(1).default('claude-sonnet-4-6'),
   budget: BudgetSchema.optional(),
 });
 

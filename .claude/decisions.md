@@ -129,9 +129,9 @@ Architectural and strategic decisions made during AMBLE development.
 
 **Status:** Accepted
 
-**Decision:** AMBLE's LLM gateway invokes the local `claude -p --output-format json --model <model>` subprocess for every LLM call. Multi-provider HTTP code (OpenAI, Ollama, raw Anthropic) is retired. Auth becomes zero-config — AMBLE inherits whatever auth the local Claude Code binary uses (Pro/Max subscription, ANTHROPIC_API_KEY, Bedrock, Vertex).
+**Decision:** AMBLE's LLM gateway invokes the local `claude -p --output-format json` subprocess for every LLM call. Multi-provider HTTP code (OpenAI, Ollama, raw Anthropic) is retired. Auth becomes zero-config — AMBLE inherits whatever auth the local Claude Code binary uses (Pro/Max subscription, ANTHROPIC_API_KEY, Bedrock, Vertex). **Model selection is fully delegated to the Claude Code session** — AMBLE does not pass `--model`; the active Claude Code model (configured by the user) is used automatically.
 
-**Implementation:** `child_process.spawn('claude', ['-p', '--output-format', 'json', '--model', model])`; prompt piped to stdin; stdout JSON parsed for `{ result, total_cost_usd, usage }`. LLMGateway interface unchanged (testability). `--offline` keeps template-generation path. `--dry-run` becomes 'list what would run' (no pre-call cost estimate possible). `--budget` becomes post-hoc accumulation from `cost_usd` in each response.
+**Implementation:** `child_process.spawn('claude', ['-p', '--output-format', 'json'])`; prompt piped to stdin; stdout JSON parsed for `{ result, total_cost_usd, usage }`. LLMGateway interface unchanged (testability). `--offline` keeps template-generation path. `--dry-run` becomes 'list what would run' (no pre-call cost estimate possible). `--budget` becomes post-hoc accumulation from `cost_usd` in each response.
 
 **Why:** Matches AMBLE's adoption story — works only when Claude Code is installed, which is the whole point. Zero auth/config friction. Cost lands on user's Claude Code account, one billing surface. Eliminates ~250 lines of provider HTTP code.
 

@@ -61,12 +61,17 @@ describe('LLM gateway — claude -p subprocess backend', () => {
   describe('chat() — subprocess path', () => {
     it('spawns claude with correct args and returns parsed response', async () => {
       mockSpawn.mockReturnValue(makeChild({ stdout: validResponse }) as ReturnType<typeof spawn>);
-      const gw = createGateway({ model: 'claude-sonnet-4-6' });
+      const gw = createGateway({});
       const resp = await gw.chat([{ role: 'user', content: 'Generate login specs' }]);
       expect(mockSpawn).toHaveBeenCalledWith(
         'claude',
-        ['-p', '--output-format', 'json', '--model', 'claude-sonnet-4-6'],
+        ['-p', '--output-format', 'json'],
         expect.objectContaining({ stdio: ['pipe', 'pipe', 'pipe'] })
+      );
+      expect(mockSpawn).not.toHaveBeenCalledWith(
+        'claude',
+        expect.arrayContaining(['--model']),
+        expect.anything()
       );
       expect(resp.content).toContain('Feature: Login');
     });
@@ -102,7 +107,6 @@ describe('LLM gateway — claude -p subprocess backend', () => {
       const gw = createGateway({});
       const resp = await gw.chat([{ role: 'user', content: 'User login' }], { offline: true });
       expect(mockSpawn).not.toHaveBeenCalled();
-      expect(resp.model).toBe('offline');
       expect(resp.content).toContain('Feature:');
       expect(resp.content).toContain('OFFLINE MODE');
     });
@@ -113,7 +117,6 @@ describe('LLM gateway — claude -p subprocess backend', () => {
       const gw = createGateway({});
       const resp = await gw.chat([{ role: 'user', content: 'hello' }], { dryRun: true });
       expect(mockSpawn).not.toHaveBeenCalled();
-      expect(resp.model).toBe('dry-run');
       expect(resp.content).toContain('dry-run');
     });
   });

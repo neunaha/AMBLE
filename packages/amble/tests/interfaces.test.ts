@@ -39,7 +39,6 @@ describe("extension interfaces", () => {
 
     const resp: LLMResponse = {
       content: "response text",
-      model: "claude-sonnet-4-20250514",
     };
     expect(resp.content).toBe("response text");
   });

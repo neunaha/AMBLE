@@ -186,7 +186,7 @@ export function registerSpecCommands(program: Command): void {
 
       console.log(`\n  Generating specs for: ${featureName}`);
       console.log(`  Intent: "${intent}"`);
-      console.log(`  Mode: ${useOffline ? "offline (template)" : `claude/${config.model}`}\n`);
+      console.log(`  Mode: ${useOffline ? "offline (template)" : "claude"}\n`);
 
       const result = await generateSpec(ctx, gateway, {
         offline: useOffline,
