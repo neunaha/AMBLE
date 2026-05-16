@@ -78,4 +78,14 @@ describe("readProjectIntent", () => {
     const result = readProjectIntent(specsDir);
     expect(result).toBe("This is freeform intent text without a heading.");
   });
+
+  it("returns null for heading-only stub (as written by non-interactive init)", () => {
+    writeFileSync(
+      join(ambleDir, "intent.md"),
+      "# Minimum Viable Intent\n",
+      "utf-8",
+    );
+
+    expect(readProjectIntent(specsDir)).toBeNull();
+  });
 });

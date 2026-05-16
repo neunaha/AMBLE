@@ -5,7 +5,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -73,6 +73,13 @@ describe("amble init", () => {
     // Already verified in beforeAll — init produced no error
     const r = amble(["init", "--non-interactive"], projectDir);
     expect(r.status).toBe(0);
+  });
+
+  it("creates stub intent.md in specs/.amble/ (non-interactive path)", () => {
+    const intentPath = join(projectDir, "specs", ".amble", "intent.md");
+    expect(existsSync(intentPath)).toBe(true);
+    const content = readFileSync(intentPath, "utf-8");
+    expect(content).toContain("# Minimum Viable Intent");
   });
 });
 

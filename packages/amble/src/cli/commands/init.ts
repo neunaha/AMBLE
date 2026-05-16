@@ -189,6 +189,15 @@ async function createNewProject(
   mkdirSync(ambleDir, { recursive: true });
   writeFileSync(configPath, toYaml(config), "utf-8");
 
+  // Stub intent.md so AMBLE-110's intent-wiring has a file to read.
+  // Heading-only content: readProjectIntent returns null (no LLM leakage).
+  // Re-run `amble init` in a TTY to fill in the MVI fields.
+  const intentPath = join(ambleDir, "intent.md");
+  if (!existsSync(intentPath)) {
+    writeFileSync(intentPath, "# Minimum Viable Intent\n", "utf-8");
+  }
+
+
   try {
     registry.register(name, projectDir);
   } catch {
@@ -196,5 +205,6 @@ async function createNewProject(
   }
 
   console.log(`  Created: ${configPath}`);
+  console.log(`  Created: specs/.amble/intent.md`);
   console.log(`\n  Run 'amble spec generate' to create your first specification.\n`);
 }
