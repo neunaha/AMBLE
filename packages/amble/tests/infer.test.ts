@@ -15,6 +15,7 @@ import {
   readGroupContent,
   inferSpecs,
   EXCLUDED_DIRS,
+  emitStubConstraintNodes,
 } from "../src/core/infer/infer-engine.js";
 import type { LLMGateway, LLMCostEstimate, LLMResponse } from "../src/core/interfaces/index.js";
 import type { LLMProvider } from "../src/core/interfaces/llm-gateway.js";
@@ -458,5 +459,116 @@ describe("inferSpecs integration", () => {
       const content = readFileSync(featureFile, "utf-8");
       expect(content).toBe("# DO NOT OVERWRITE");
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// emitStubConstraintNodes — BCSF post-processor
+// ---------------------------------------------------------------------------
+
+describe("emitStubConstraintNodes", () => {
+  const makeFragment = (overrides: Partial<Parameters<typeof emitStubConstraintNodes>[0]> = {}) => ({
+    schema_version: 1 as const,
+    amble_version: "0.5.0",
+    feature: "test-feature",
+    nodes: [],
+    edges: [],
+    cross_refs: [],
+    ...overrides,
+  });
+
+  it("returns fragment unchanged when all scenarios already have covering constraints", () => {
+    const scenarioId = "scen-1";
+    const fragment = makeFragment({
+      nodes: [
+        { id: "feat-1", type: "feature" as const, name: "Test" },
+        { id: scenarioId, type: "scenario" as const, name: "Happy path", featureId: "feat-1" },
+        { id: "step-1", type: "step" as const, keyword: "Then" as const, text: "the result is returned", scenarioId },
+        { id: "constr-1", type: "constraint" as const, name: "result rule", rule: "result is returned", appliesTo: [scenarioId] },
+      ],
+      edges: [],
+    });
+
+    const result = emitStubConstraintNodes(fragment);
+    expect(result.nodes).toHaveLength(fragment.nodes.length); // no new nodes
+    expect(result.edges).toHaveLength(fragment.edges.length);
+  });
+
+  it("adds a stub ConstraintNode for each uncovered scenario with Then steps", () => {
+    const scenarioId = "scen-2";
+    const fragment = makeFragment({
+      nodes: [
+        { id: "feat-1", type: "feature" as const, name: "Test" },
+        { id: scenarioId, type: "scenario" as const, name: "Login scenario", featureId: "feat-1" },
+        { id: "step-given", type: "step" as const, keyword: "Given" as const, text: "a user exists", scenarioId },
+        { id: "step-when", type: "step" as const, keyword: "When" as const, text: "they log in", scenarioId },
+        { id: "step-then", type: "step" as const, keyword: "Then" as const, text: "they are authenticated", scenarioId },
+      ],
+      edges: [],
+    });
+
+    const result = emitStubConstraintNodes(fragment);
+    const constraints = result.nodes.filter((n) => n.type === "constraint");
+    expect(constraints).toHaveLength(1);
+
+    const c = constraints[0] as { type: "constraint"; appliesTo: string[]; name: string; rule: string };
+    expect(c.appliesTo).toContain(scenarioId);
+    expect(c.name).toContain("[auto]");
+    expect(c.rule).toBe("they are authenticated");
+  });
+
+  it("adds REFERENCES edges from Then-phase steps to the auto-generated constraint", () => {
+    const scenarioId = "scen-3";
+    const thenStepId = "step-then-3";
+    const fragment = makeFragment({
+      nodes: [
+        { id: "feat-1", type: "feature" as const, name: "Test" },
+        { id: scenarioId, type: "scenario" as const, name: "Scenario", featureId: "feat-1" },
+        { id: "step-given-3", type: "step" as const, keyword: "Given" as const, text: "setup", scenarioId },
+        { id: thenStepId, type: "step" as const, keyword: "Then" as const, text: "the output is correct", scenarioId },
+      ],
+      edges: [],
+    });
+
+    const result = emitStubConstraintNodes(fragment);
+    const refsEdges = result.edges.filter((e) => e.type === "REFERENCES" && e.source === thenStepId);
+    expect(refsEdges).toHaveLength(1);
+  });
+
+  it("does not add stubs for scenarios with no Then steps", () => {
+    const fragment = makeFragment({
+      nodes: [
+        { id: "feat-1", type: "feature" as const, name: "Test" },
+        { id: "scen-no-then", type: "scenario" as const, name: "Given only", featureId: "feat-1" },
+        { id: "step-g", type: "step" as const, keyword: "Given" as const, text: "precondition", scenarioId: "scen-no-then" },
+        { id: "step-w", type: "step" as const, keyword: "When" as const, text: "action", scenarioId: "scen-no-then" },
+      ],
+      edges: [],
+    });
+
+    const result = emitStubConstraintNodes(fragment);
+    const constraints = result.nodes.filter((n) => n.type === "constraint");
+    expect(constraints).toHaveLength(0);
+    expect(result).toBe(fragment); // same reference — no allocation
+  });
+
+  it("covers multiple uncovered scenarios producing one constraint per scenario", () => {
+    const fragment = makeFragment({
+      nodes: [
+        { id: "feat-1", type: "feature" as const, name: "Test" },
+        { id: "scen-a", type: "scenario" as const, name: "A", featureId: "feat-1" },
+        { id: "step-ta", type: "step" as const, keyword: "Then" as const, text: "A succeeds", scenarioId: "scen-a" },
+        { id: "scen-b", type: "scenario" as const, name: "B", featureId: "feat-1" },
+        { id: "step-tb", type: "step" as const, keyword: "Then" as const, text: "B succeeds", scenarioId: "scen-b" },
+      ],
+      edges: [],
+    });
+
+    const result = emitStubConstraintNodes(fragment);
+    const constraints = result.nodes.filter((n) => n.type === "constraint");
+    expect(constraints).toHaveLength(2);
+    const appliesToSets = constraints.map((c) => (c as { appliesTo: string[] }).appliesTo);
+    expect(appliesToSets.some((a) => a.includes("scen-a"))).toBe(true);
+    expect(appliesToSets.some((a) => a.includes("scen-b"))).toBe(true);
   });
 });

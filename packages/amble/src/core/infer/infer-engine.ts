@@ -5,9 +5,10 @@
 
 import { readdirSync, statSync, readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, basename, dirname } from "node:path";
+import { randomUUID } from "node:crypto";
 import { readProjectIntent } from "../generate/intent.js";
 import type { LLMGateway } from "../interfaces/index.js";
-import type { SpecNode, GraphEdge } from "../interfaces/index.js";
+import type { SpecNode, GraphEdge, ConstraintNode, StepNode, SpecFragment } from "../interfaces/index.js";
 import { createFragment } from "../../storage/fragment.js";
 import { getBaseName, slugify } from "../../utils/strings.js";
 import { logger } from "../../utils/logger.js";
@@ -239,6 +240,89 @@ function buildContractYaml(featureName: string): string {
   ].join("\n");
 }
 
+// --- Stub constraint emitter (Path A post-processor) ---
+
+/**
+ * For each scenario with Then assertions that has no covering ConstraintNode,
+ * generate a stub ConstraintNode so the BCSF check passes.
+ *
+ * The stub is derived deterministically from the first Then-phase step text.
+ * Auto-generated stubs are marked with an "[auto]" prefix in the name.
+ * Adds corresponding REFERENCES edges (Then-step → constraint) to the fragment.
+ */
+export function emitStubConstraintNodes(fragment: SpecFragment): SpecFragment {
+  // Covered scenario IDs from existing constraints
+  const coveredScenarioIds = new Set<string>();
+  for (const node of fragment.nodes) {
+    if (node.type === "constraint") {
+      for (const sid of node.appliesTo) {
+        coveredScenarioIds.add(sid);
+      }
+    }
+  }
+
+  // Identify Then-phase steps grouped by scenario
+  const stepNodes = fragment.nodes.filter((n): n is StepNode => n.type === "step");
+  const thenStepsByScenario = new Map<string, StepNode[]>();
+  const lastExplicitKeyword = new Map<string, string>();
+
+  for (const step of stepNodes) {
+    if (step.keyword === "Given" || step.keyword === "When") {
+      lastExplicitKeyword.set(step.scenarioId, step.keyword);
+    } else if (step.keyword === "Then") {
+      lastExplicitKeyword.set(step.scenarioId, "Then");
+      const existing = thenStepsByScenario.get(step.scenarioId) ?? [];
+      existing.push(step);
+      thenStepsByScenario.set(step.scenarioId, existing);
+    } else if ((step.keyword === "And" || step.keyword === "But") && lastExplicitKeyword.get(step.scenarioId) === "Then") {
+      const existing = thenStepsByScenario.get(step.scenarioId) ?? [];
+      existing.push(step);
+      thenStepsByScenario.set(step.scenarioId, existing);
+    }
+  }
+
+  // Generate stubs for uncovered scenarios that have Then steps
+  const newConstraints: ConstraintNode[] = [];
+  const newEdges: GraphEdge[] = [];
+
+  for (const node of fragment.nodes) {
+    if (node.type !== "scenario") continue;
+    if (coveredScenarioIds.has(node.id)) continue;
+
+    const thenSteps = thenStepsByScenario.get(node.id) ?? [];
+    if (thenSteps.length === 0) continue;
+
+    const constraintId = `constr-auto-${randomUUID()}`;
+    const ruleSrc = thenSteps[0]!.text;
+    const constraint: ConstraintNode = {
+      id: constraintId,
+      type: "constraint",
+      name: `[auto] ${ruleSrc.slice(0, 55).trim()}`,
+      rule: ruleSrc,
+      appliesTo: [node.id],
+    };
+    newConstraints.push(constraint);
+
+    for (const thenStep of thenSteps) {
+      newEdges.push({
+        id: `edge-${randomUUID()}`,
+        type: "REFERENCES",
+        source: thenStep.id,
+        target: constraintId,
+        metadata: { constraint: constraint.name, matchType: "auto-generated" },
+      });
+    }
+  }
+
+  if (newConstraints.length === 0) return fragment;
+
+  return {
+    ...fragment,
+    nodes: [...fragment.nodes, ...newConstraints],
+    edges: [...fragment.edges, ...newEdges],
+  };
+}
+
 // --- Write infer result to specs dir ---
 
 function writeInferResult(specsDir: string, result: InferResult, overwrite: boolean): boolean {
@@ -276,7 +360,8 @@ function writeInferResult(specsDir: string, result: InferResult, overwrite: bool
     });
   }
 
-  const fragment = createFragment(result.featureName, nodes, edges, [], result.gherkinSource);
+  const rawFragment = createFragment(result.featureName, nodes, edges, [], result.gherkinSource);
+  const fragment = emitStubConstraintNodes(rawFragment);
   writeFileSync(fragmentFile, JSON.stringify(fragment, null, 2), "utf-8");
 
   logger.debug(MODULE, "Fragment written", { feature: result.featureName, path: fragmentFile });
