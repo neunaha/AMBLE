@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { generateSpec } from "../../core/generate/generator.js";
 import { extractFeaturesFromText } from "../../core/generate/file-extractor.js";
+import { readProjectIntent } from "../../core/generate/intent.js";
 import { createGateway } from "../../core/llm/gateway.js";
 import { loadConfig } from "../../core/config/loader.js";
 import { readFeatureList, readFeature } from "../../storage/file-writer.js";
@@ -179,9 +180,11 @@ export function registerSpecCommands(program: Command): void {
       }
 
       // --- Step 5: Generate single feature ---
+      const projectIntent = readProjectIntent(specsDir);
       const ctx: GenerationContext = {
         userIntent: intent!,
         featureName,
+        ...(projectIntent !== null ? { projectContext: projectIntent } : {}),
       };
 
       console.log(`\n  Generating specs for: ${featureName}`);

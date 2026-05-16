@@ -5,6 +5,7 @@
 
 import { readdirSync, statSync, readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, basename, dirname } from "node:path";
+import { readProjectIntent } from "../generate/intent.js";
 import type { LLMGateway } from "../interfaces/index.js";
 import type { SpecNode, GraphEdge } from "../interfaces/index.js";
 import { createFragment } from "../../storage/fragment.js";
@@ -187,11 +188,14 @@ function dirNameToTitle(dirName: string): string {
 
 // --- LLM prompt builder ---
 
-export function buildInferPrompt(dirName: string, files: readonly string[], content: string): string {
+export function buildInferPrompt(dirName: string, files: readonly string[], content: string, projectContext?: string): string {
   const fileList = files.map((f) => basename(f)).join(", ");
 
-  return `You are analyzing source code and generating a Gherkin feature file.
+  const contextSection = projectContext
+    ? `\nProject context:\n${projectContext}\n`
+    : "";
 
+  return `You are analyzing source code and generating a Gherkin feature file.${contextSection}
 Source directory: ${dirName}
 Files: ${fileList}
 
@@ -298,6 +302,8 @@ export async function inferSpecs(
 
   logger.debug(MODULE, "Groups ready", { groupCount: groups.length, fileCount: files.length });
 
+  const projectContext = readProjectIntent(options.specsDir) ?? undefined;
+
   const results: InferResult[] = [];
   const errors: string[] = [];
 
@@ -311,7 +317,7 @@ export async function inferSpecs(
         gherkinSource = buildOfflineTemplate(group.dirName, group.files);
       } else {
         const content = readGroupContent(group);
-        const prompt = buildInferPrompt(group.dirName, group.files, content);
+        const prompt = buildInferPrompt(group.dirName, group.files, content, projectContext);
         logger.debug(MODULE, "LLM call", { dir: group.dirName, contentLength: content.length });
 
         const response = await gateway.chat([{ role: "user", content: prompt }]);

@@ -222,6 +222,17 @@ describe("buildInferPrompt", () => {
     const prompt = buildInferPrompt("auth", [], content);
     expect(prompt).toContain(content);
   });
+
+  it("includes project context when provided", () => {
+    const prompt = buildInferPrompt("auth", [], "code", "E-commerce logistics platform");
+    expect(prompt).toContain("Project context:");
+    expect(prompt).toContain("E-commerce logistics platform");
+  });
+
+  it("omits project context section when not provided", () => {
+    const prompt = buildInferPrompt("auth", [], "code");
+    expect(prompt).not.toContain("Project context:");
+  });
 });
 
 // ---------------------------------------------------------------------------
