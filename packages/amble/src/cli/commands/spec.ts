@@ -15,6 +15,7 @@ import type { Command } from "commander";
 import { join } from "node:path";
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { generateSpec } from "../../core/generate/generator.js";
+import { buildPrompt } from "../../core/generate/prompts.js";
 import { extractFeaturesFromText } from "../../core/generate/file-extractor.js";
 import { readProjectIntent } from "../../core/generate/intent.js";
 import { createGateway } from "../../core/llm/gateway.js";
@@ -190,6 +191,20 @@ export function registerSpecCommands(program: Command): void {
       console.log(`\n  Generating specs for: ${featureName}`);
       console.log(`  Intent: "${intent}"`);
       console.log(`  Mode: ${useOffline ? "offline (template)" : "claude"}\n`);
+
+      // dry-run: print the assembled prompt and exit — do NOT call the LLM or parser
+      if (options.dryRun) {
+        const messages = buildPrompt(ctx);
+        const systemMsg = messages.find((m) => m.role === "system")?.content ?? "";
+        const userMsg = messages.find((m) => m.role === "user")?.content ?? "";
+        console.log("=== [dry-run] LLM prompt that would be sent ===\n");
+        console.log("--- SYSTEM ---");
+        console.log(systemMsg);
+        console.log("\n--- USER ---");
+        console.log(userMsg);
+        console.log("\n=== end dry-run ===\n");
+        return;
+      }
 
       const result = await generateSpec(ctx, gateway, {
         offline: useOffline,
