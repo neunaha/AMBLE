@@ -14,6 +14,7 @@ import {
   buildInferPrompt,
   readGroupContent,
   inferSpecs,
+  EXCLUDED_DIRS,
 } from "../src/core/infer/infer-engine.js";
 import type { LLMGateway, LLMCostEstimate, LLMResponse } from "../src/core/interfaces/index.js";
 import type { LLMProvider } from "../src/core/interfaces/llm-gateway.js";
@@ -120,6 +121,48 @@ describe("scanSourceFiles", () => {
   it("returns empty array for empty directory", () => {
     const files = scanSourceFiles(tmpDir, ["ts"]);
     expect(files).toHaveLength(0);
+  });
+
+  it("ignores any dot-directory (startsWith '.')", () => {
+    const clawsBin = join(tmpDir, ".claws-bin", "extension");
+    mkdirSync(clawsBin, { recursive: true });
+    writeFileSync(join(clawsBin, "index.ts"), "export const x = 1;");
+
+    const dotGit = join(tmpDir, ".git", "objects");
+    mkdirSync(dotGit, { recursive: true });
+    writeFileSync(join(dotGit, "abc.js"), "// git object");
+
+    writeFileSync(join(tmpDir, "feature.ts"), "export const f = 1;");
+
+    const files = scanSourceFiles(tmpDir, ["ts", "js"]);
+    expect(files).toHaveLength(1);
+    expect(files[0]).toContain("feature.ts");
+    expect(files.some((f) => f.includes(".claws-bin"))).toBe(false);
+    expect(files.some((f) => f.includes(".git"))).toBe(false);
+  });
+
+  it("ignores vendor/build dirs: node_modules, dist, build, out, coverage, target", () => {
+    for (const dir of ["node_modules", "dist", "build", "out", "coverage", "target"]) {
+      mkdirSync(join(tmpDir, dir), { recursive: true });
+      writeFileSync(join(tmpDir, dir, "index.ts"), "export const x = 1;");
+    }
+    writeFileSync(join(tmpDir, "app.ts"), "export const app = 1;");
+
+    const files = scanSourceFiles(tmpDir, ["ts"]);
+    expect(files).toHaveLength(1);
+    expect(files[0]).toContain("app.ts");
+  });
+
+  it("EXCLUDED_DIRS contains the expected vendor directory names", () => {
+    expect(EXCLUDED_DIRS.has("node_modules")).toBe(true);
+    expect(EXCLUDED_DIRS.has("dist")).toBe(true);
+    expect(EXCLUDED_DIRS.has("build")).toBe(true);
+    expect(EXCLUDED_DIRS.has("out")).toBe(true);
+    expect(EXCLUDED_DIRS.has("coverage")).toBe(true);
+    expect(EXCLUDED_DIRS.has("target")).toBe(true);
+    expect(EXCLUDED_DIRS.has("venv")).toBe(true);
+    expect(EXCLUDED_DIRS.has(".venv")).toBe(true);
+    expect(EXCLUDED_DIRS.has("__pycache__")).toBe(true);
   });
 });
 

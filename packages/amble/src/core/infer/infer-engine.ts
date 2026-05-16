@@ -18,9 +18,9 @@ import { buildIntraFeatureEdges } from "../../parser/edge-builder.js";
 const MODULE = "core/infer/infer-engine";
 const CONTENT_CAP = 8000;
 
-const IGNORED_DIRS = new Set([
-  "node_modules", "dist", ".git", "coverage", ".amble",
-  ".cache", "build", ".turbo", "__pycache__", ".next",
+export const EXCLUDED_DIRS = new Set([
+  "node_modules", "dist", "build", "out", "coverage",
+  "target", "venv", ".venv", "__pycache__",
 ]);
 
 export interface SourceGroup {
@@ -68,7 +68,7 @@ export function scanSourceFiles(rootDir: string, extensions: readonly string[]):
     }
 
     for (const entry of entries) {
-      if (IGNORED_DIRS.has(entry)) continue;
+      if (entry.startsWith(".") || EXCLUDED_DIRS.has(entry)) continue;
 
       const fullPath = join(dir, entry);
       let st;
