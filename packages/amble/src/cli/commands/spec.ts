@@ -19,6 +19,7 @@ import { buildPrompt } from "../../core/generate/prompts.js";
 import { extractFeaturesFromText } from "../../core/generate/file-extractor.js";
 import { readProjectIntent } from "../../core/generate/intent.js";
 import { createGateway } from "../../core/llm/gateway.js";
+import { resolveClaudeBin } from "../../core/llm/claude-bin.js";
 import { loadConfig } from "../../core/config/loader.js";
 import { readFeatureList, readFeature } from "../../storage/file-writer.js";
 import { createFragment } from "../../storage/fragment.js";
@@ -190,13 +191,22 @@ export function registerSpecCommands(program: Command): void {
 
       console.log(`\n  Generating specs for: ${featureName}`);
       console.log(`  Intent: "${intent}"`);
-      console.log(`  Mode: ${useOffline ? "offline (template)" : "claude"}\n`);
+      console.log(`  Mode: ${useOffline ? "offline (template)" : "claude"}`);
+      if (!useOffline) {
+        const resolved = resolveClaudeBin(specsDir);
+        console.log(`  Binary: ${resolved.bin}   [source: ${resolved.source}]`);
+      }
+      console.log("");
 
       // dry-run: print the assembled prompt and exit — do NOT call the LLM or parser
       if (options.dryRun) {
         const messages = buildPrompt(ctx);
         const systemMsg = messages.find((m) => m.role === "system")?.content ?? "";
         const userMsg = messages.find((m) => m.role === "user")?.content ?? "";
+        if (!useOffline) {
+          const resolved = resolveClaudeBin(specsDir);
+          console.log(`Will spawn: ${resolved.bin} -p --output-format json   [bin source: ${resolved.source}]\n`);
+        }
         console.log("=== [dry-run] LLM prompt that would be sent ===\n");
         console.log("--- SYSTEM ---");
         console.log(systemMsg);

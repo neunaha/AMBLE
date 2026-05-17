@@ -70,6 +70,31 @@ describe("amble spec generate --dry-run", () => {
     expect(result.stderr).not.toContain("Error");
   });
 
+  it("shows resolved claude binary in dry-run header when not offline (F-001)", () => {
+    const result = amble(
+      ["spec", "generate", "--dry-run", "--intent", "test feature for bin visibility", "--name", "f001-bin-test"],
+      projectDir,
+    );
+
+    expect(result.status).toBe(0);
+    // Mode line: Binary annotation visible
+    expect(result.stdout).toContain("Binary: claude");
+    expect(result.stdout).toContain("[source: default]");
+    // Dry-run header line: Will spawn annotation visible with source
+    expect(result.stdout).toMatch(/Will spawn: claude -p --output-format json\s+\[bin source: default\]/);
+  });
+
+  it("does NOT show Binary line in offline mode (no claude spawn)", () => {
+    const result = amble(
+      ["spec", "generate", "--offline", "--dry-run", "--intent", "test", "--name", "f001-offline-test"],
+      projectDir,
+    );
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain("Binary:");
+    expect(result.stdout).not.toContain("Will spawn:");
+  });
+
   it("includes intent.md content in dry-run output when it exists (AMBLE-110 wiring)", () => {
     // Write a stub intent.md to prove the AMBLE-110 intent-wiring is active
     const ambleDir = join(projectDir, "specs", ".amble");
