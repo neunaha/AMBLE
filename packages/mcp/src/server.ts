@@ -175,88 +175,46 @@ export function createAmbleMcpServer(config: McpServerConfig): McpServer {
     },
     ({ module }) => {
       const graph = loader(config.projectRoot);
-      const result = graph.queryByModule(module);
-
-      const featureNode = result.nodes.find((n) => n.type === "feature");
-      const nodeName = (n: { id: string }): string =>
-        "name" in n ? (n as { id: string; name: string }).name : n.id;
-
-      // Read risk tier from classifications.json
-      let risk_tier = "Standard";
-      if (featureNode) {
-        try {
-          const classPath = join(config.projectRoot, "specs", ".amble", "classifications.json");
-          const rawJson = readFileSync(classPath, "utf-8");
-          const classIndex = JSON.parse(rawJson) as {
-            classifications?: Record<string, { tier?: unknown }>;
-          };
-          const classData = classIndex.classifications ?? {};
-          const featureName = nodeName(featureNode).toLowerCase();
-          const entry = classData[module] ?? classData[featureName];
-          if (entry?.tier && typeof entry.tier === "string") {
-            risk_tier = entry.tier;
-          }
-        } catch {
-          // default to Standard
-        }
-      }
-
-      const scenarios = result.nodes
-        .filter((n) => n.type === "scenario")
-        .map((n) => ({ id: n.id, name: nodeName(n) }));
-
-      const constraints = result.nodes
-        .filter((n): n is ConstraintNode => n.type === "constraint")
-        .map((n) => ({ id: n.id, name: n.name, rule: n.rule, appliesTo: [...n.appliesTo] }));
-
-      const entities = result.nodes
-        .filter((n) => n.type === "entity")
-        .map((n) => ({ id: n.id, name: nodeName(n) }));
-
-      const interfaces = result.nodes
-        .filter((n): n is InterfaceNode => n.type === "interface")
-        .map((n) => ({
-          id: n.id,
-          name: n.name,
-          ...(n.method !== undefined ? { method: n.method } : {}),
-          ...(n.path !== undefined ? { path: n.path } : {}),
-        }));
-
-      const verification_criteria = buildVerificationCriteria(risk_tier, constraints);
-
-      // Impact analysis: nodes that depend on the feature
-      let impact_nodes: Array<{ id: string; type: string; name: string }> = [];
-      if (featureNode) {
-        try {
-          const impact = graph.getImpact(featureNode.id);
-          impact_nodes = impact.affected.map((n) => ({
-            id: n.id,
-            type: n.type,
-            name: "name" in n ? (n as { name: string }).name : n.id,
-          }));
-        } catch {
-          // no impact data
-        }
-      }
-
-      const output = {
-        module,
-        feature: featureNode ? { id: featureNode.id, name: nodeName(featureNode) } : null,
-        risk_tier,
-        spec_summary: {
-          scenario_count: scenarios.length,
-          entity_count: entities.length,
-          constraint_count: constraints.length,
-          interface_count: interfaces.length,
-        },
-        scenarios,
-        constraints,
-        verification_criteria,
-        entities,
-        interfaces,
-        impact_nodes,
+      const output = buildAgentWorkOrder(graph, config.projectRoot, module);
+      return {
+        content: [{ type: "text" as const, text: JSON.stringify(output, null, 2) }],
       };
+    },
+  );
 
+  // --- Tool 5: get_work_order_for_wave ---
+  server.registerTool(
+    "get_work_order_for_wave",
+    {
+      description:
+        "Get batched Agent Work Orders for multiple modules — for orchestrators dispatching parallel workers. Returns an array of AWOs in the same format as get_agent_work_order, plus a cross-module impact summary.",
+      inputSchema: {
+        modules: z
+          .array(z.string())
+          .min(1)
+          .max(10)
+          .describe("Array of feature module names or substrings to look up"),
+      },
+    },
+    ({ modules }) => {
+      const graph = loader(config.projectRoot);
+      const workOrders = modules.map((mod) =>
+        buildAgentWorkOrder(graph, config.projectRoot, mod),
+      );
+      // Cross-module impact: any impact node referenced by >1 module
+      const allImpactIds = workOrders.flatMap((o) =>
+        o.impact_nodes.map((n: { id: string }) => n.id),
+      );
+      const seen = new Set<string>();
+      const shared = allImpactIds.filter((id: string) => {
+        if (seen.has(id)) return true;
+        seen.add(id);
+        return false;
+      });
+      const output = {
+        workOrders,
+        sharedImpactNodes: [...new Set(shared)],
+      };
       return {
         content: [{ type: "text" as const, text: JSON.stringify(output, null, 2) }],
       };
@@ -269,6 +227,91 @@ export function createAmbleMcpServer(config: McpServerConfig): McpServer {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+function buildAgentWorkOrder(
+  graph: SpecGraph,
+  projectRoot: string,
+  module: string,
+): Record<string, unknown> {
+  const result = graph.queryByModule(module);
+  const featureNode = result.nodes.find((n) => n.type === "feature");
+  const nodeName = (n: { id: string }): string =>
+    "name" in n ? (n as { id: string; name: string }).name : n.id;
+
+  let risk_tier = "Standard";
+  if (featureNode) {
+    try {
+      const classPath = join(projectRoot, "specs", ".amble", "classifications.json");
+      const rawJson = readFileSync(classPath, "utf-8");
+      const classIndex = JSON.parse(rawJson) as {
+        classifications?: Record<string, { tier?: unknown }>;
+      };
+      const classData = classIndex.classifications ?? {};
+      const featureName = nodeName(featureNode).toLowerCase();
+      const entry = classData[module] ?? classData[featureName];
+      if (entry?.tier && typeof entry.tier === "string") {
+        risk_tier = entry.tier;
+      }
+    } catch {
+      // default to Standard
+    }
+  }
+
+  const scenarios = result.nodes
+    .filter((n) => n.type === "scenario")
+    .map((n) => ({ id: n.id, name: nodeName(n) }));
+
+  const constraints = result.nodes
+    .filter((n): n is ConstraintNode => n.type === "constraint")
+    .map((n) => ({ id: n.id, name: n.name, rule: n.rule, appliesTo: [...n.appliesTo] }));
+
+  const entities = result.nodes
+    .filter((n) => n.type === "entity")
+    .map((n) => ({ id: n.id, name: nodeName(n) }));
+
+  const interfaces = result.nodes
+    .filter((n): n is InterfaceNode => n.type === "interface")
+    .map((n) => ({
+      id: n.id,
+      name: n.name,
+      ...(n.method !== undefined ? { method: n.method } : {}),
+      ...(n.path !== undefined ? { path: n.path } : {}),
+    }));
+
+  const verification_criteria = buildVerificationCriteria(risk_tier, constraints);
+
+  let impact_nodes: Array<{ id: string; type: string; name: string }> = [];
+  if (featureNode) {
+    try {
+      const impact = graph.getImpact(featureNode.id);
+      impact_nodes = impact.affected.map((n) => ({
+        id: n.id,
+        type: n.type,
+        name: "name" in n ? (n as { name: string }).name : n.id,
+      }));
+    } catch {
+      // no impact data
+    }
+  }
+
+  return {
+    module,
+    feature: featureNode ? { id: featureNode.id, name: nodeName(featureNode) } : null,
+    risk_tier,
+    spec_summary: {
+      scenario_count: scenarios.length,
+      entity_count: entities.length,
+      constraint_count: constraints.length,
+      interface_count: interfaces.length,
+    },
+    scenarios,
+    constraints,
+    verification_criteria,
+    entities,
+    interfaces,
+    impact_nodes,
+  };
+}
 
 function buildVerificationCriteria(
   tier: string,
