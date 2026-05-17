@@ -178,6 +178,34 @@ The architectural decision is documented in [`.claude/decisions.md`](.claude/dec
 
 ---
 
+## Terminal Orchestration (Claws Integration)
+
+AMBLE works natively with [Claws](https://github.com/neunaha/claws), a VS Code terminal orchestration layer for AI-driven development.
+
+When Claws dispatches a worker agent to implement a feature, the worker can call AMBLE's MCP tools at the start of its session to receive a full Agent Work Order:
+
+```
+get_agent_work_order({ module: "checkout-flow" })
+```
+
+This returns the feature's Gherkin scenarios, business constraints, risk tier, and verification criteria — giving the worker structured context before it writes a line of code.
+
+After implementation, the worker runs the verification criteria from the AWO as its own F1/F2 gate before signaling completion.
+
+**Setup**: Register both MCP servers in your project's `.mcp.json`:
+```json
+{
+  "servers": {
+    "claws": { "command": "node", "args": [".claws-bin/mcp_server.js"] },
+    "amble": { "command": "npx", "args": ["amble-mcp", "--project", "."] }
+  }
+}
+```
+
+With both registered, Claws workers have terminal control AND spec-graph context in a single Claude Code session.
+
+---
+
 ## Project structure
 
 ```
