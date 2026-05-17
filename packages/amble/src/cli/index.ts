@@ -16,6 +16,7 @@
 import { createRequire } from "node:module";
 import { Command } from "commander";
 import { registerInitCommand } from "./commands/init.js";
+import { registerBRDCommand } from "./commands/brd.js";
 import { registerSpecCommands } from "./commands/spec.js";
 import { registerProjectCommands } from "./commands/project.js";
 import { registerGraphCommands } from "./commands/graph.js";
@@ -38,6 +39,7 @@ program
   .version(pkg.version);
 
 registerInitCommand(program);
+registerBRDCommand(program);
 registerSpecCommands(program);
 registerClassifyCommand(program);
 registerProjectCommands(program);
