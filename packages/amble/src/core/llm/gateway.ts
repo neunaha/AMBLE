@@ -6,6 +6,7 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process';
+import { join } from 'node:path';
 import type {
   LLMGateway,
   LLMGatewayOptions,
@@ -13,12 +14,21 @@ import type {
   LLMResponse,
 } from '../interfaces/index.js';
 import { logger } from '../../utils/logger.js';
+import { resolveClaudeBin } from './claude-bin.js';
 
 const MODULE = 'core/llm/gateway';
 
 interface GatewayConfig {
   readonly budget?: { readonly maxPerSession?: number };
   readonly initialSpend?: number;
+  // Optional override for resolving per-project `claude` binary.
+  // Defaults to <cwd>/specs at call time. See core/llm/claude-bin.ts.
+  readonly specsDir?: string;
+}
+
+function resolveBin(config: GatewayConfig): string {
+  const specsDir = config.specsDir ?? join(process.cwd(), 'specs');
+  return resolveClaudeBin(specsDir).bin;
 }
 
 function buildPrompt(messages: readonly LLMMessage[]): string {
@@ -89,9 +99,10 @@ export function createGateway(config: GatewayConfig): LLMGateway {
 
       // Dry-run mode
       if (options?.dryRun) {
-        logger.debug(MODULE, 'Dry-run mode — would spawn claude -p');
+        const bin = resolveBin(config);
+        logger.debug(MODULE, 'Dry-run mode — would spawn', { bin });
         return {
-          content: '[dry-run] Would spawn: claude -p --output-format json',
+          content: `[dry-run] Would spawn: ${bin} -p --output-format json`,
         };
       }
 
@@ -105,10 +116,11 @@ export function createGateway(config: GatewayConfig): LLMGateway {
       }
 
       const prompt = buildPrompt(messages);
-      logger.debug(MODULE, 'Spawning claude -p');
+      const bin = resolveBin(config);
+      logger.debug(MODULE, 'Spawning', { bin });
 
       return new Promise((resolve, reject) => {
-        const child = spawn('claude', ['-p', '--output-format', 'json'], {
+        const child = spawn(bin, ['-p', '--output-format', 'json'], {
           stdio: ['pipe', 'pipe', 'pipe'],
         });
 
@@ -120,7 +132,10 @@ export function createGateway(config: GatewayConfig): LLMGateway {
 
         child.on('error', (err: NodeJS.ErrnoException) => {
           if (err.code === 'ENOENT') {
-            reject(new Error('Claude Code CLI not found. Install Claude Code: https://docs.claude.com/claude-code'));
+            reject(new Error(
+              `Claude Code CLI not found: '${bin}'. Install Claude Code (https://docs.claude.com/claude-code), ` +
+              `or set AMBLE_CLAUDE_BIN / specs/.amble/claude-bin to a different binary.`
+            ));
           } else {
             reject(err);
           }
@@ -128,7 +143,7 @@ export function createGateway(config: GatewayConfig): LLMGateway {
 
         child.on('close', (code: number) => {
           if (code !== 0) {
-            reject(new Error(`claude -p exited with code ${code}: ${stderr.slice(0, 500)}`));
+            reject(new Error(`${bin} -p exited with code ${code}: ${stderr.slice(0, 500)}`));
             return;
           }
           try {
@@ -153,8 +168,9 @@ export function createGateway(config: GatewayConfig): LLMGateway {
     },
 
     async isAvailable(): Promise<boolean> {
+      const bin = resolveBin(config);
       try {
-        const result = spawnSync('claude', ['--version'], { timeout: 2000 });
+        const result = spawnSync(bin, ['--version'], { timeout: 2000 });
         return result.status === 0;
       } catch {
         return false;
